@@ -37,13 +37,13 @@ public partial class BoardView
         float toCanvas = 1f / canvas.transform.lossyScale.x; // the board and the dock may be scaled in the canvas
         dragIcon.sizeDelta = sizeLike != null ? sizeLike.rect.size * sizeLike.lossyScale.x * toCanvas
                                               : Vector2.one * (CellSize - CellGap) * cellsRoot.lossyScale.x * toCanvas;
-        go.GetComponent<Image>().color = cellColor;
+        go.GetComponent<Image>().color = CellBase;
         dragIconGroup = go.GetComponent<CanvasGroup>();
         dragIconGroup.blocksRaycasts = false; // the squares under it still get the mouse
         var tile = Instantiate(tilePrefab, dragIcon);
         var rt = (RectTransform)tile.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        tile.Show(t, tileColor);
+        tile.Show(t, TileColor);
         MoveDrag(e);
     }
 
@@ -107,5 +107,5 @@ public partial class BoardView
 
     // faded toward the square's own color, solid (see-through would show the road pieces' overlaps darker)
     void SetTileOpacity(Cell cell, float alpha) =>
-        cell.tileView.Show(cell.tile.Value, Color.Lerp(CellColor(cell), tileColor, alpha));
+        cell.tileView.Show(cell.tile.Value, Color.Lerp(CellColor(cell), TileColor, alpha));
 }

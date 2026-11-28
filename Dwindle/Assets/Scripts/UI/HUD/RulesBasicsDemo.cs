@@ -4,6 +4,7 @@ using UnityEngine;
 public class RulesBasicsDemo : MonoBehaviour
 {
     public TMP_FontAsset font;
+    [Tooltip("How fast the demo plays: 1 = the original pace, higher is faster (moves and pauses alike)")] [Min(0.1f)] public float speed = 2f;
     const float CellSize = 90f;
     static readonly float Endpoint = 225f + CellSize * RulesDemoUI.OutsideOffset;
     static readonly float BlueStart = 45f + CellSize * RulesDemoUI.OutsideOffset;
@@ -11,12 +12,14 @@ public class RulesBasicsDemo : MonoBehaviour
     RectTransform red, blue, missing, entry, cursor, gap;
     CircleGraphic redRing;
     TMP_Text stage;
+    TMP_Text tutorialLine; // "New here? Try Level 1 ...": "Level 1" in the Rules page's theme color
+    Color tutorialLineColor;
     float startedAt;
 
     void Awake()
     {
-        RulesDemoUI.Label("Tutorial", transform, new Vector2(0, 268), new Vector2(940, 32),
-            "<b>New here? Try <color=#8EBEFF>Level 1</color> for a guided tutorial.</b>", 23, font);
+        tutorialLine = RulesDemoUI.Label("Tutorial", transform, new Vector2(0, 268), new Vector2(940, 32), TutorialText(), 23, font);
+        tutorialLineColor = RulesDemoUI.TutorialLink;
         RulesDemoUI.Label("DwindleRule", transform, new Vector2(0, 222), new Vector2(940, 32),
             "Each delivery removes <b>the most important tile</b> on its path.", 22, font);
         var board = RulesDemoUI.Group("DwindleBoard", transform, new Vector2(0, -20), new Vector2(760, 420));
@@ -32,7 +35,7 @@ public class RulesBasicsDemo : MonoBehaviour
         for (int i = 0; i < route.Length; i++)
         {
             var position = new Vector2(-180 + i * 90, 62);
-            RulesDemoUI.Box("Cell" + i, board, position, Vector2.one * 90, RulesDemoUI.Path);
+            RulesDemoUI.Box("Cell" + i, board, position, Vector2.one * 86, RulesDemoUI.TileFill); // a square, as in a level (the board shows between)
             route[i] = RulesDemoUI.Tile("RouteTile" + i, board, position,
                 i == 2 ? TileType.Cross : TileType.StraightH, 88);
         }
@@ -40,7 +43,7 @@ public class RulesBasicsDemo : MonoBehaviour
             RulesDemoUI.Box("HorizontalConnection", board, new Vector2(-135 + i * 90, 62), new Vector2(2, 14), RulesDemoUI.Path);
         RulesDemoUI.Box("UpperVerticalConnection", board, new Vector2(0, 17), new Vector2(14, 2), RulesDemoUI.Path);
         RulesDemoUI.Box("LowerVerticalConnection", board, new Vector2(0, -73), new Vector2(14, 2), RulesDemoUI.Path);
-        RulesDemoUI.Box("BlueEntryCell", board, new Vector2(0, -118), Vector2.one * 90, RulesDemoUI.Path);
+        RulesDemoUI.Box("BlueEntryCell", board, new Vector2(0, -118), Vector2.one * 86, RulesDemoUI.TileFill);
         entry = RulesDemoUI.Tile("BlueEntry", board, new Vector2(0, -118), TileType.CornerNE, 88);
         RulesDemoUI.Tile("BlueWaitingPath", board, new Vector2(0, -28), TileType.StraightV, 88);
         missing = RulesDemoUI.Tile("TileToPlace", board, new Vector2(-180, -94), TileType.StraightH, 88);
@@ -53,8 +56,10 @@ public class RulesBasicsDemo : MonoBehaviour
         cursor = RulesDemoUI.Cursor("PlacementCursor", board, Vector2.zero);
         stage = RulesDemoUI.Label("AnimationStatus", transform, new Vector2(0, -268), new Vector2(940, 58),
             "", 28, font);
-        stage.color = RulesDemoUI.Gold;
+        stage.color = RulesDemoUI.HighlightText; // was yellow: the theme color lightened
     }
+
+    static string TutorialText() => "<b>New here? Try <color=#" + ColorUtility.ToHtmlStringRGB(RulesDemoUI.TutorialLink) + ">Level 1</color> for a guided tutorial.</b>";
 
     void OnEnable()
     {
@@ -64,7 +69,8 @@ public class RulesBasicsDemo : MonoBehaviour
 
     void Update()
     {
-        Render(Mathf.Repeat(Time.unscaledTime - startedAt, 18.5f));
+        if (tutorialLine != null && tutorialLineColor != RulesDemoUI.TutorialLink) { tutorialLineColor = RulesDemoUI.TutorialLink; tutorialLine.text = TutorialText(); } // a theme change
+        Render(Mathf.Repeat((Time.unscaledTime - startedAt) * speed, 18.5f));
     }
 
     void Render(float t)
@@ -94,6 +100,7 @@ public class RulesBasicsDemo : MonoBehaviour
             : Vector2.Lerp(new Vector2(0, -118), new Vector2(0, -28), Mathf.InverseLerp(11.2f, 12.4f, t));
         RulesDemoUI.Face(blue, t < 11.2f ? Dir.W : Dir.N);
         stage.gameObject.SetActive(t >= 6.6f);
+        stage.color = RulesDemoUI.HighlightText; // follows a theme change
         stage.text = t < 8.8f ? "<b>Delivered!</b>" :
             t < 14.5f ? "The <b>shared junction</b> is removed!" :
             "<b>Plan ahead for the paths you still need!</b>";

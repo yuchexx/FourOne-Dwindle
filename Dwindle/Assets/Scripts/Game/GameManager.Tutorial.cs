@@ -26,6 +26,15 @@ public partial class GameManager
     // a door's bar, or its letter's badge (see BoardView.DoorPart)
     public RectTransform DoorRect(string label, int which, bool badge) => board.DoorPart(label, which, badge);
     public List<string> DoorLabels() => level == null ? new List<string>() : level.doors.Select(d => d.label).Distinct().ToList(); // each door pair's letter
+    // the open level's object names in a text (Red, Blue...) as the colors they show now (Pink, Purple...), all in one pass
+    public string ColorNames(string text)
+    {
+        if (level == null || string.IsNullOrEmpty(text) || level.objects.Count == 0) return text;
+        var names = level.objects.ToDictionary(o => o.name, o => ObjectColors.Name(o.color));
+        var pattern = @"\b(" + string.Join("|", names.Keys.Select(System.Text.RegularExpressions.Regex.Escape)) + @")\b";
+        return System.Text.RegularExpressions.Regex.Replace(text, pattern, m => names[m.Value]);
+    }
+    public void HighlightDoor(string label, bool on) => board.SetDoorHighlight(label, on); // both ends lit, as under the mouse
     public RectTransform BoardFrameRect(int i) => board.BoardFrame(i);
     public int BoardCount => level == null ? 0 : level.boards.Count;
 
@@ -174,7 +183,7 @@ public partial class GameManager
         {
             tag = UIBuilder.NewImage(name, screen, UIPalette.Current.tutorial);
             tag.raycastTarget = false;
-            var label = UIBuilder.NewText("Text", tag.transform, "PAUSED", 18, new Color(0.08f, 0.08f, 0.1f), hud.levelTitleText.font);
+            var label = UIBuilder.NewText("Text", tag.transform, "PAUSED", 18, TutorialOverlay.NextTextColor, hud.levelTitleText.font); // the guide boxes' text color (light color version: white)
             label.fontStyle = TMPro.FontStyles.Bold;
             label.alignment = TMPro.TextAlignmentOptions.Center;
             label.raycastTarget = false;
@@ -231,7 +240,9 @@ public partial class GameManager
         var lg = Levels.All[index];
         if (openedFromMenu && tutorial != null && !string.IsNullOrEmpty(lg.tutorial) && Session.PopupSeen(index) && !Session.GuideDone(index))
         { tutorial.Forget(index); forcePopup = true; } // left part-way before: the guide starts over, pop-up first
-        TutorialOverlay.HideWhile = () => menu != null && ((menu.leaveDialog != null && menu.leaveDialog.panel.activeInHierarchy) || (menu.rulesPopup != null && menu.rulesPopup.activeInHierarchy) || (menu.endWindow != null && menu.endWindow.panel.activeInHierarchy && !endWindowHeld));
+        TutorialOverlay.HideWhile = () => menu != null && ((menu.leaveDialog != null && menu.leaveDialog.panel.activeInHierarchy) || (menu.rulesPopup != null && menu.rulesPopup.activeInHierarchy) || (menu.endWindow != null && menu.endWindow.panel.activeInHierarchy && !endWindowHeld)
+            || (menu.settings != null && menu.settings.panel != null && menu.settings.panel.activeInHierarchy && !TutorialOverlay.StepPointsInto(menu.settings.panel.transform))); // Settings opened by the player: above the guide (a step about Settings stays on it)
+        TutorialOverlay.ColorNames = ColorNames; // the guides name objects by the colors they show now
         var l = Levels.All[index];
         bool run = Session.showTutorials || forcePopup;
         bool popup = !string.IsNullOrEmpty(l.popup) && (forcePopup || !Session.PopupSeen(index)); // a pop-up shows the first time whatever the Tutorials switch says
@@ -289,7 +300,5 @@ public partial class GameManager
         ReloadLevel();
     }
 
-    // the level from the start again, as it first loaded. unlike Restart it reports nothing.
-    // TODO: decide what analytics should get for a coach's reset (a Restart row, or nothing as now)
     public void ReloadLevel() => LoadLevel(levelIndex);
 }

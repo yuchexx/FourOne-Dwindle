@@ -130,7 +130,7 @@ public static partial class Tutorials
         // read: Red's start and its ring, each boxed and named
         new TutorialStep
         {
-            text = "Look at Red and the ring\nof the same colour:\nRed starts here,\nand the ring is where it goes.\nBring Red to its ring.",
+            text = "Look at Red and the ring\nof the same color:\nRed starts here,\nand the ring is where it goes.\nBring Red to its ring.",
             labels = new[]
             {
                 (new[] { Target.Object(game, "Red") }, "Start"),
@@ -410,22 +410,41 @@ public static partial class Tutorials
         return list.ToArray();
     }
 
+    // the top row of squares on every board (3 wide)
+    static Func<RectTransform>[] TopRows(GameManager game)
+    {
+        var list = new List<Func<RectTransform>>();
+        for (int b = 0; b < game.BoardCount; b++) for (int x = 0; x < 3; x++) list.Add(Target.Cell(game, b, x, 2));
+        return list.ToArray();
+    }
+
     static List<TutorialStep> DoorsAcross(GameManager game)
     {
         var labels = game.DoorLabels();
         string Pair() => labels.Count == 0 ? null : labels[(int)(Time.unscaledTime / 1.6f) % labels.Count]; // the pair shown now
-        Func<RectTransform> End(int which, bool badge) => () => Pair() == null ? null : game.DoorRect(Pair(), which, badge);
+        string lit = null; // the pair shown with the hover highlight
+        void Light(string now)
+        {
+            if (now == lit) return;
+            if (lit != null) game.HighlightDoor(lit, false);
+            lit = now;
+            if (lit != null) game.HighlightDoor(lit, true);
+        }
+        Func<RectTransform> End(int which, bool badge) => () => { Light(Pair()); return Pair() == null ? null : game.DoorRect(Pair(), which, badge); };
         return new()
         {
             new TutorialStep
             {
                 text = "Now linked doors are on different boards.\nNot every door helps: trace and try!",
-                targets = new[] { End(0, false), End(0, true), End(1, false), End(1, true) }, // each end's bar and badge: one frame per door
-                bubble = BubbleSide.Above, // at the top, over the boards (the boards keep their size; kept on screen)
-                bubbleBy = Frames(game),
+                targets = new[] { End(0, false), End(0, true), End(1, false), End(1, true) }, // each end's bar and badge, left undimmed
+                noFrames = true, // no frames: the pair shows by its hover highlight
+                bubble = BubbleSide.Above, // just above the top row of squares
+                bubbleBy = TopRows(game),
+                centerOn = new[] { Target.Object(game, "Red"), Target.Ring(game, "Blue") }, // between the red start and the blue ring
+                stayPut = true, // it stays put while the pairs take turns
                 bubbleWidth = 520f, // two short lines
                 buttonText = "Got it",
-                onDone = game.MarkGuideDone,
+                onDone = () => { Light(null); game.MarkGuideDone(); },
             },
         };
     }
@@ -461,11 +480,11 @@ public static partial class Tutorials
                 var names = new List<string>(); foreach (var bd in game.HintBadges) if (bd.number == number) names.Add(bd.objectName);
                 return names.Count <= 1 ? string.Join("", names) : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
             }
-            var meet = Side("Look at this square's border:\nit's made of the colours of Red and Blue.\nThis is where they meet in the delivery step,\nso they're delivered together.");
+            var meet = Side("Look at this square's border:\nit's made of the colors of Red and Blue.\nThis is where they meet in the delivery step,\nso they're delivered together.");
             meet.pictureHeight = 110f; meet.drawPicture = box => JunctionPicture(game, box, false);
             meet.chooseWhenShown = () => board.GuideJunction == null ? null : new TutorialStep
             {
-                text = $"Look at this square's border:\nit's made of the colours of {Who(board.GuideJunctionNumber)}.\nThis is where they meet in the delivery step,\nso they're delivered together.",
+                text = $"Look at this square's border:\nit's made of the colors of {Who(board.GuideJunctionNumber)}.\nThis is where they meet in the delivery step,\nso they're delivered together.",
                 targets = new Func<RectTransform>[] { () => board.GuideJunction },
                 bubbleWidth = wide1, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
             };
@@ -516,7 +535,7 @@ public static partial class Tutorials
                         : game.GridCell(a.board, a.square) == c.Value ? "That's a different tile, so it's taken back.\nPlace the one shown on this square."
                         : "That's taken back for now.\nPlace the shown tile on this square first.",
                 });
-                // read: its number now, filled in the accent colour (the frame shows the look)
+                // read: its number now, filled in the accent color (the frame shows the look)
                 steps.Add(new TutorialStep
                 {
                     text = $"Look at its number: it's now a filled {Badge} square.\nThat means it's placed right.\nIf it pulses instead, it's the right tile at the wrong moment.\nThe numbers suggest an order; any order that still works is fine.",
@@ -536,7 +555,7 @@ public static partial class Tutorials
             Beside($"Look at the arrows at a junction, like this: one pulses in {Badge}.\nThat's the way the plan goes,\nso pick it to stay on the plan.");
             steps[steps.Count - 1].pictureHeight = 120f;
             steps[steps.Count - 1].drawPicture = box => ArrowPicture(game, box);
-            steps[steps.Count - 1].chooseWhenShown = () => board.HintedArrowRect != null ? ArrowStep(game) : null;
+            steps[steps.Count - 1].chooseWhenShown = () => { if (board.HintedArrowRect == null) return null; Session.MarkHintGuideSeen(3); return ArrowStep(game); }; // only the real do-it counts as seen: else it comes when the arrows do
             const string Star = "<link=\"pstar\"><color=#00000000>MMMM</color></link>"; // drawn as the purple star itself (the letters only hold its place)
             Beside($"Using the answer gives up the {Star} on this try.\nReplay without the answer to earn the {Star}.");
             ButtonSteps(steps, hb);
@@ -546,25 +565,33 @@ public static partial class Tutorials
     }
 
     // the example: a square with a + on it, an object in the middle and its three arrows, the right one pulsing between
-    // the object's colour and the accent, the square lit as when the game asks (as the board draws them)
+    // the object's color and the accent, the square lit as when the game asks (as the board draws them)
     static void ArrowPicture(GameManager game, RectTransform box)
     {
         var board = game.board;
+        bool light = UIPalette.LightVersion; // the light color version: white and the theme color, so it shows on the guide box
+        var accent = UIPalette.Current.accent;
         const float cell = 100f;
+        // a slim border under it, a darker contrast color (wide enough for the arrows)
+        var frame = new GameObject("Board", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
+        frame.transform.SetParent(box, false);
+        frame.rectTransform.sizeDelta = Vector2.one * (cell + 2f * 8f);
+        frame.color = light ? Color.white : UIPalette.ContrastShade(0.15f); // a darker contrast color (light color version: the light one)
+        frame.raycastTarget = false;
         var sq = new GameObject("Square", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
         sq.transform.SetParent(box, false);
         sq.rectTransform.sizeDelta = Vector2.one * (cell - 4f);
-        sq.color = board.crossHighlightColor;
+        sq.color = board.CrossHighlight; // as a junction waits in the game
         sq.raycastTarget = false;
         if (board.tilePrefab != null)
         {
             var tile = UnityEngine.Object.Instantiate(board.tilePrefab, sq.transform);
             var trt = (RectTransform)tile.transform;
             trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
-            tile.Show(TileType.Cross, board.tileColor);
+            tile.Show(TileType.Cross, light ? accent : board.TileColor);
             foreach (var g in tile.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.raycastTarget = false;
         }
-        var red = new Color(0.92f, 0.30f, 0.30f);
+        var red = ObjectColors.Red; // the object and its arrows in its own color
         if (board.objectPrefab != null)
         {
             var o = UnityEngine.Object.Instantiate(board.objectPrefab, box);
@@ -586,7 +613,7 @@ public static partial class Tutorials
                 var g = b.GetComponent<UnityEngine.UI.Graphic>();
                 g.color = red;
                 foreach (var gr in b.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) gr.raycastTarget = false;
-                if (d == Dir.E) { var p = b.gameObject.AddComponent<GuidePulse>(); p.target = g; p.from = red; p.to = UIPalette.Current.accent; } // the one to pick
+                if (d == Dir.E) { var p = b.gameObject.AddComponent<GuidePulse>(); p.target = g; p.from = red; p.to = UIPalette.Current.HintArrow; p.seconds = board.hintPulseSeconds; } // the one to pick: pulses as the board's hinted arrow
             }
     }
 
@@ -599,7 +626,7 @@ public static partial class Tutorials
         var sq = new GameObject("Square", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
         sq.transform.SetParent(box, false);
         sq.rectTransform.sizeDelta = Vector2.one * cell;
-        sq.color = board.cellColor; sq.raycastTarget = false;
+        sq.color = board.CellBase; sq.raycastTarget = false;
         if (cycling && board.tilePrefab != null)
         {
             var t = UnityEngine.Object.Instantiate(board.tilePrefab, sq.transform);
@@ -607,10 +634,10 @@ public static partial class Tutorials
             trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
             foreach (var g in t.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.raycastTarget = false;
             var cyc = t.gameObject.AddComponent<GuideTileCycle>();
-            cyc.view = t; cyc.color = Color.Lerp(board.cellColor, UIPalette.Current.hint, board.junctionGhostStrength); cyc.seconds = board.junctionCycleSeconds;
+            cyc.view = t; cyc.color = Color.Lerp(board.CellBase, UIPalette.Current.HintPath, board.junctionGhostStrength); cyc.seconds = board.junctionCycleSeconds;
         }
-        var red = new Color(0.92f, 0.30f, 0.30f); var blue = new Color(0.30f, 0.50f, 1.00f);
-        Color Soft(Color c) => Color.Lerp(board.cellColor, c, board.junctionBorderStrength);
+        var red = ObjectColors.Red; var blue = ObjectColors.Blue;
+        Color Soft(Color c) => Color.Lerp(board.CellBase, c, board.junctionBorderStrength);
         void Bar(Vector2 pos, Vector2 size, Color c)
         {
             var b = new GameObject("Bar", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
@@ -661,8 +688,8 @@ public static partial class Tutorials
     // the answer's arrow step on its own: the first time an arrow question comes up with the answer open
     public static List<TutorialStep> ArrowGuide(GameManager game) => new() { ArrowStep(game) };
 
-    // the example for a replay with every step placed: a ghost tile with its number (Hint colour), then the same tile placed
-    // right with its number filled in the accent colour
+    // the example for a replay with every step placed: a ghost tile with its number (Hint color), then the same tile placed
+    // right with its number filled in the accent color
     static void GhostPicture(GameManager game, RectTransform box)
     {
         var board = game.board;
@@ -673,7 +700,7 @@ public static partial class Tutorials
             sq.transform.SetParent(box, false);
             sq.rectTransform.sizeDelta = Vector2.one * (cell - 4f);
             sq.rectTransform.anchoredPosition = new Vector2(x, 0f);
-            sq.color = board.cellColor; sq.raycastTarget = false;
+            sq.color = board.CellBase; sq.raycastTarget = false;
             if (board.tilePrefab != null)
             {
                 var tile = UnityEngine.Object.Instantiate(board.tilePrefab, sq.transform);
@@ -690,8 +717,8 @@ public static partial class Tutorials
             badge.color = badgeColor; badge.raycastTarget = false;
             UIBuilder.BadgeLabel(badge.rectTransform, "1", b * 0.7f);
         }
-        var ghost = Color.Lerp(board.cellColor, UIPalette.Current.hint, board.hintGhostStrength);
+        var ghost = Color.Lerp(board.CellBase, UIPalette.Current.HintPath, board.hintGhostStrength);
         Square(-cell * 0.75f, ghost, UIPalette.Current.hint);
-        Square(cell * 0.75f, board.tileColor, UIPalette.Current.hintAccent);
+        Square(cell * 0.75f, board.TileColor, UIPalette.Current.hintAccent);
     }
 }

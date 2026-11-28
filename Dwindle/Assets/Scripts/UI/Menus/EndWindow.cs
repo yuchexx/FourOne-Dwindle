@@ -27,7 +27,6 @@ public class EndWindow : MonoBehaviour
                      bool canUndo, bool canNext)
     {
         title.text = titleText;
-        stars.Show(earned, purple, goals);
         score.text = scoreText;
         if (note != null)
         {
@@ -37,6 +36,7 @@ public class EndWindow : MonoBehaviour
         undoButton.gameObject.SetActive(canUndo);
         nextButton.gameObject.SetActive(canNext);
         panel.SetActive(true);
+        stars.Show(earned, purple, goals, animate: true); // after the window shows: the earned stars pop in one by one
         LayOutButtons();
         if (keepOnTop != null) { keepOnTop.overrideSorting = true; keepOnTop.sortingOrder = 10; }
         if (hud != null) hud.HoldScoreHistory(true);

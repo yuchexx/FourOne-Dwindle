@@ -63,9 +63,9 @@ public class AudioManager : MonoBehaviour
     [Header("Level")]
     [Tooltip("The end screen opens and the level is passed")]
     public Slot levelComplete = new Slot { volume = 0.8f };
-    [Tooltip("Optional: one note per star on the end screen, each higher")]
+    [Tooltip("Optional: one note per star on the end screen, each higher (StarRow plays it as each star fills)")]
     public Slot star = new Slot { volume = 0.7f };
-    [Min(0f)] public float starGap = 0.18f;
+    [Tooltip("Not used now: the end screen's StarRow sets the star timing")] [Min(0f)] public float starGap = 0.18f;
     [Tooltip("The stuck notice appears")]
     public Slot stuckNotice = new Slot { volume = 0.6f };
     [Tooltip("The Hint button, either stage (instead of Click)")]
@@ -184,14 +184,19 @@ public class AudioManager : MonoBehaviour
         if (Instance != null) Instance.StartCoroutine(Instance.EndSounds(stars, passed));
     }
 
+    static float levelCompleteEnds;
+    // seconds of the level-complete sound still to play (0 once it is over)
+    public static float LevelCompleteLeft => Mathf.Max(0f, levelCompleteEnds - Time.unscaledTime);
+
     IEnumerator EndSounds(int stars, bool passed)
     {
-        if (passed && !levelComplete.Empty) { PlaySlot(levelComplete); yield return new WaitForSecondsRealtime(starGap * 2f); }
-        for (int i = 0; i < stars; i++)
+        if (passed && !levelComplete.Empty)
         {
-            PlaySlot(star, Note(i * 2)); // 1st, 3rd, 5th: a rising chord
-            yield return new WaitForSecondsRealtime(starGap);
+            PlaySlot(levelComplete);
+            float longest = 0f; foreach (var c in levelComplete.clips) if (c != null) longest = Mathf.Max(longest, c.length);
+            levelCompleteEnds = Time.unscaledTime + longest; // the end screen's first star waits for it
         }
+        yield break; // the star notes come from the end screen's StarRow, in time with each star filling
     }
 
     void PlaySlot(Slot s, float pitch = 1f)

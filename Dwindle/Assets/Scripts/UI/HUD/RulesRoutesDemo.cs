@@ -7,6 +7,7 @@ public sealed class RulesRoutesDemo : MonoBehaviour
     public enum RouteKind { Junction, Bridge, Doors }
 
     public TMP_FontAsset font;
+    [Tooltip("How fast the demo plays: 1 = the original pace, higher is faster (moves and pauses alike)")] [Min(0.1f)] public float speed = 2f;
     public RouteKind kind;
 
     const float CellSize = 92f;
@@ -14,9 +15,8 @@ public sealed class RulesRoutesDemo : MonoBehaviour
     static readonly float Outside = CellSize * (1.5f + RulesDemoUI.OutsideOffset);
     static readonly float DoorOutside = 230f + DoorCellSize * (1.5f + RulesDemoUI.OutsideOffset);
 
-    static readonly Color Green = new Color(.26f, .65f, .37f);
-    static readonly Color ChoiceFill = new Color(1f, .88f, .53f);
-    static readonly Color DoorFill = new Color(.61f, .63f, .68f);
+    static Color Green => ObjectColors.Green;
+    static Color ChoiceFill => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesJunctionLight) : UIPalette.Current.contrastLight; // the junction while its arrows ask: the theme's contrast
     RectTransform actor;
     RectTransform secondActor;
     RectTransform cursor;
@@ -63,7 +63,7 @@ public sealed class RulesRoutesDemo : MonoBehaviour
         Render(0f);
     }
 
-    void Update() => Render(Time.unscaledTime - startedAt);
+    void Update() => Render((Time.unscaledTime - startedAt) * speed);
 
     void Grid(RectTransform root, string name, Vector2 center, float step)
     {
@@ -154,10 +154,9 @@ public sealed class RulesRoutesDemo : MonoBehaviour
 
     void BuildDoor(RectTransform root, Vector2 position, string name)
     {
-        RulesDemoUI.Box(name + " edge", root, position, new Vector2(DoorCellSize * .1f, DoorCellSize * .7f), DoorFill);
-        RulesDemoUI.Box(name + " badge", root, position, Vector2.one * DoorCellSize * .3f, DoorFill);
-        var text = RulesDemoUI.Label(name + " label", root, position, Vector2.one * DoorCellSize * .3f, "<b>A</b>", DoorCellSize * .22f, font);
-        text.color = RulesDemoUI.Path;
+        RulesDemoUI.Box(name + " edge", root, position, new Vector2(DoorCellSize * .1f, DoorCellSize * .7f), RulesDemoUI.DoorFill);
+        var badge = RulesDemoUI.Box(name + " badge", root, position, Vector2.one * DoorCellSize * .3f, RulesDemoUI.DoorFill);
+        DoorSymbols.Add(badge.rectTransform, "A", UIPalette.Current.DoorSymbol); // the door pair's symbol, as on the board
     }
 
     void Render(float elapsed)

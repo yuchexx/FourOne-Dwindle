@@ -16,4 +16,7 @@ public class DestinationView : MonoBehaviour
     }
 
     public void SetDelivered(bool delivered) => hole.enabled = !delivered;
+
+    // the hole shows what's behind the ring (the board frame, or a pop-up's panel)
+    public void SetHole(Color behind) { if (hole != null) hole.color = behind; }
 }

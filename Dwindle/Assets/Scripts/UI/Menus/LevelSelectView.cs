@@ -4,8 +4,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// the Levels page: every level's card in rows, in pages (< and >), each colour group's cards in its grey shade (its first
-// level tinted toward the accent), then a card past the last level that opens the ending: a regular card while
+// the Levels page: every level's card in rows, in pages (< and >), each color group's cards in its own shade of the theme
+// color, then a card past the last level that opens the ending: a regular card while
 // locked, a whole row once open
 public class LevelSelectView : MonoBehaviour
 {
@@ -36,21 +36,20 @@ public class LevelSelectView : MonoBehaviour
 
     // the card past the last level, once it's passed: opens the ending screen
     const string EndCardText = "The End";
-    // each colour group's own colour (the ending's confetti uses them)
+    // each color group's own color (the ending's confetti uses them)
     [NonSerialized] public Color[] groupColors = { new Color32(0x6B, 0x70, 0xF0, 0xFF), new Color32(0xE0, 0x52, 0x4F, 0xFF), new Color32(0x3F, 0xAE, 0x6A, 0xFF), new Color32(0xEF, 0x8A, 0x2C, 0xFF), new Color32(0xC2, 0x56, 0x9B, 0xFF), new Color32(0x4A, 0x7F, 0xE0, 0xFF) };
-    // card greys: the first group the lightest slate, the last the darkest, the ones between evenly darker; each group's
-    // first level this far toward the accent
-    static readonly Color TopSectionShade = new Color32(0x6A, 0x6F, 0x84, 0xFF), BottomSectionShade = new Color32(0x40, 0x44, 0x52, 0xFF);
-    const float FirstLevelTint = 0.4f;
+    // section shades: the theme color darkened toward this, sections taking turns between a lighter and
+    // a darker deep shade; every card of a section the same
+    static readonly Color ShadeToward = new Color32(0x0E, 0x0F, 0x12, 0xFF);
+    const float LightDarken = 0.45f, DarkDarken = 0.69f; // purple: #4B4F90, #303359
 
     readonly List<LevelCard> cards = new List<LevelCard>();
     readonly List<string> names = new List<string>();   // each card's text: "Level 1"
-    readonly List<int> colourOf = new List<int>();      // each card's colour group (LevelData.colorGroup)
+    readonly List<int> colorOf = new List<int>();      // each card's color group (LevelData.colorGroup)
     readonly List<int> pageOf = new List<int>();        // each card's page
     int levelCount;                                      // the levels' cards (the end card comes after them)
     bool EndOpen => levelCount > 0 && Session.FinaleOpen; // every level starred, or Unlock all (editor)
     bool laidOutOpen; // EndOpen when the cards were last laid out
-    Color cardColor;
     Vector2 labelAnchorMin, labelAnchorMax, labelPosition, labelSize;
     TextAlignmentOptions labelAlignment;
     Vector2 cardSize, firstCard; // the template's size and spot (the top row of a page)
@@ -61,14 +60,20 @@ public class LevelSelectView : MonoBehaviour
         if (Application.isPlaying && cards.Count > 0) { Layout(); Refresh(); }
     }
 
+    // a theme, light mode or contrast change repaints the cards (once, at the frame's end)
+    bool paletteDirty;
+    void OnEnable() => UIPalette.Changed += RefreshLater;
+    void OnDisable() => UIPalette.Changed -= RefreshLater;
+    void RefreshLater() => paletteDirty = true;
+    void LateUpdate() { if (paletteDirty) { paletteDirty = false; Refresh(); } }
+
     // one card per level, then the end card; onPick gets the level's index (the end card: the level count)
     public void Build(IList<LevelData> levels, Action<int> onPick)
     {
         foreach (var c in cards) Destroy(c.gameObject);
-        cards.Clear(); names.Clear(); colourOf.Clear();
+        cards.Clear(); names.Clear(); colorOf.Clear();
         levelCount = levels.Count;
         cardTemplate.gameObject.SetActive(false);
-        if (cardTemplate.button.targetGraphic != null) cardColor = cardTemplate.button.targetGraphic.color;
         var label = cardTemplate.label.rectTransform;
         labelAnchorMin = label.anchorMin; labelAnchorMax = label.anchorMax;
         labelPosition = label.anchoredPosition; labelSize = label.sizeDelta;
@@ -86,7 +91,7 @@ public class LevelSelectView : MonoBehaviour
             foreach (var edge in card.tutorialFrame) edge.gameObject.SetActive(false); // (the old locked-tutorial frame)
             cards.Add(card);
             names.Add(end ? EndCardText : cardText.Replace("{n}", levels[i].label ?? (i + 1).ToString()));
-            colourOf.Add(end ? -1 : levels[i].colorGroup);
+            colorOf.Add(end ? -1 : levels[i].colorGroup);
         }
         if (prevButton != null) { prevButton.onClick.RemoveListener(PrevPage); prevButton.onClick.AddListener(PrevPage); }
         if (nextButton != null) { nextButton.onClick.RemoveListener(NextPage); nextButton.onClick.AddListener(NextPage); }
@@ -97,15 +102,18 @@ public class LevelSelectView : MonoBehaviour
     // a card's grey: its group's shade, a group's first level tinted toward the accent; locked: faded toward the page
     Color CardShade(int i, bool open)
     {
-        bool first = i == 0 || colourOf[i] != colourOf[i - 1];
-        var c = SectionShade(Mathf.Max(0, colourOf[i]));
-        if (first) c = Color.Lerp(c, UIPalette.Current.accent, FirstLevelTint);
+        var c = SectionShade(Mathf.Max(0, colorOf[i]));
         return open ? c : Color.Lerp(c, UIPalette.Current.background, 0.4f);
     }
 
-    static Color SectionShade(int group) => Color.Lerp(TopSectionShade, BottomSectionShade, Levels.GroupNames.Length > 1 ? (float)group / (Levels.GroupNames.Length - 1) : 0f);
+    // a section's shade of the theme color: the lighter one for sections 1, 3, 5, the darker for 2, 4, 6
+    static Color SectionShade(int group) => UIPalette.LightVersion
+        ? (Session.themeColor == Session.ThemeColor.Teal // Teal: a step darker, its light shades are hard to see
+            ? (group % 2 == 0 ? UIPalette.LightShade(0.74f, 0.08f, 0f) : UIPalette.LightShade(0.67f, 0.09f, -12f))
+            : (group % 2 == 0 ? UIPalette.LightShade(0.84f, 0.065f, 0f) : UIPalette.LightShade(0.78f, 0.075f, -12f))) // light color version: two light shades
+        : Color.Lerp(UIPalette.ShadeTheme, ShadeToward, group % 2 == 0 ? LightDarken : DarkDarken);
 
-    // each colour group's grey as the cards show it: the ending screen's swatches
+    // each section's shade as the cards show it: the ending screen's swatches
     public Color[] SectionColors()
     {
         var res = new Color[Levels.GroupNames.Length];
@@ -145,17 +153,22 @@ public class LevelSelectView : MonoBehaviour
     // the Levels page's Back: to the title screen
     public void Back() { if (menu != null) menu.HideLevels(); }
 
-    // the Levels button: on the last opened level's page (before any, the level to play next)
+    // the Levels button: on the page left last time if only browsed since; else the last opened level's page (before
+    // any, the level to play next)
     public void Open()
     {
         Layout(); // the end card may have just opened
         Refresh();
+        if (browsedPage >= 0) { ShowPage(browsedPage); return; }
         int level = Session.lastOpened >= 0 ? Session.lastOpened : Session.StartLevel(levelCount);
         ShowPage(level >= 0 && level < pageOf.Count ? pageOf[level] : 0);
     }
 
-    public void PrevPage() => ShowPage(page - 1);
-    public void NextPage() => ShowPage(page + 1);
+    // the page the player paged to (< or >), kept till a level is opened (this session only)
+    int browsedPage = -1;
+    public void ForgetBrowsing() => browsedPage = -1;
+    public void PrevPage() { ShowPage(page - 1); browsedPage = page; }
+    public void NextPage() { ShowPage(page + 1); browsedPage = page; }
 
     // only that page's cards; < and > greyed at the ends, hidden with one page
     public void ShowPage(int p)
@@ -175,7 +188,8 @@ public class LevelSelectView : MonoBehaviour
     // locks and stars, from this session's results
     public void Refresh()
     {
-        if (cards.Count > 0 && laidOutOpen != EndOpen) Layout(); // the end card opened or closed (Unlock all)
+        if (cards.Count == 0) return;
+        if (laidOutOpen != EndOpen) Layout(); // the end card opened or closed (Unlock all)
         var palette = UIPalette.Current;
         for (int i = 0; i < cards.Count; i++)
         {
@@ -183,8 +197,11 @@ public class LevelSelectView : MonoBehaviour
             if (i >= levelCount) // the end card: the accent, its name, no stars; locked (faded) till the ending opens
             {
                 card.button.interactable = EndOpen;
-                if (card.button.targetGraphic != null) card.button.targetGraphic.color = EndOpen ? palette.accent : Color.Lerp(cardColor, palette.accent, 0.35f);
+                var endFill = EndOpen ? palette.accent : Color.Lerp(palette.button, UIPalette.ShadeTheme, 0.35f);
+                if (card.button.targetGraphic != null) card.button.targetGraphic.color = endFill;
+                card.label.color = UIPalette.LightVersion ? UIPalette.WhiteOn(endFill) : UIPalette.BestText(endFill); // (light color version: white) // black or white, whichever reads better (light color version: white)
                 card.label.text = EndOpen ? names[i] : lockedText;
+                card.label.fontStyle |= TMPro.FontStyles.UpperCase | TMPro.FontStyles.Bold; // THE END in bold capitals
                 PlaceLabel(card.label, false); // centred on the card
                 foreach (var st in card.stars) st.gameObject.SetActive(false);
                 continue;
@@ -192,8 +209,11 @@ public class LevelSelectView : MonoBehaviour
             var record = Session.Get(i);
             bool open = Session.IsUnlocked(i);
             card.button.interactable = open;
-            if (card.button.targetGraphic != null) card.button.targetGraphic.color = CardShade(i, open);
+            var fill = CardShade(i, open);
+            if (card.button.targetGraphic != null) card.button.targetGraphic.color = fill;
+            card.label.color = !UIPalette.LightMode ? palette.contrastColor : UIPalette.WhiteOn(fill); // light color version: white // the level names in the theme's contrast (Light mode: black or white, whichever reads)
             card.label.text = open ? names[i] : lockedText;
+            card.label.fontStyle &= ~TMPro.FontStyles.UpperCase; // level names as written
             PlaceLabel(card.label, open);
             for (int s = 0; s < card.stars.Length; s++)
             {

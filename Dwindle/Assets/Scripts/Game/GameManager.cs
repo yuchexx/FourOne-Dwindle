@@ -71,8 +71,11 @@ public partial class GameManager : MonoBehaviour
 
     Cell[,] Cells => board.Cells;
 
+    void OnDestroy() => UIPalette.Changed -= RepaintHints;
+
     void Start()
     {
+        UIPalette.Changed += RepaintHints; // a theme change mid-level: the board's hints take the new color
         hud.onSupplyBarPressed = SupplyBarPressed;
         board.canDragTile = p =>
         {
@@ -116,6 +119,7 @@ public partial class GameManager : MonoBehaviour
         if (tutorial != null) tutorial.Stop();
         TelemetryManager.Instance.StartLevel(index);
         Session.lastOpened = index; // the Levels page opens on this level's page
+        if (menu.levelSelect != null) menu.levelSelect.ForgetBrowsing(); // and no longer on a page only browsed to
         levelReported = false;
         stuck = false;
         HideStuckNotice();
@@ -137,12 +141,14 @@ public partial class GameManager : MonoBehaviour
         roundSnapshot = null;
         asking = null; roundMarks = null; // show tile breaks
         endWindowHeld = false; // for the tutorial: a held end window never outlives its level
+        SetPauseUsable(true);
         levelEndHeld = false;  // for the tutorial: nor a held level end (GameManager.Tutorial.cs)
         earnedFlashHeld = false; // for the tutorial: nor a held earned flash (GameManager.Tutorial.cs)
         removalHeld = false;     // for the tutorial: nor a held tile removal (GameManager.Tutorial.cs)
         ShowTutorialButton(TutorialButtonFor(index)); // for the tutorial: its button by the title, once it's earned
 
         // every tile type (x0 for the ones this level doesn't hand out), or only its own with Compact supply
+        hud.SetStartTiles(level.startTiles.Select(s => s.tile)); // their slots show a badge
         hud.BuildSlots(SupplyTypes(), SelectTile, SupplyDragStart, e => board.MoveDrag(e), SupplyDragEnd);
         objects = board.Build(level, OnCellClicked, OnDoorClicked, OnCellRightClicked, PreviewTile);
         foreach (var (cell, tile) in level.startTiles) board.SetTile(cell, tile); // free tiles already on the board (Level 1)
@@ -429,7 +435,16 @@ public partial class GameManager : MonoBehaviour
     // for the tutorial (Tutorials.cs): while held, a finished level waits to show its end window, so a step can
     // point at the board or the top bar first (the window's backdrop dims the whole screen)
     bool endWindowHeld;
-    public void HoldEndWindow(bool hold) => endWindowHeld = hold;
+    public void HoldEndWindow(bool hold) { endWindowHeld = hold; SetPauseUsable(!hold); }
+
+    // the pause button greyed out (IconHover fades it) while the guide holds the end window
+    void SetPauseUsable(bool on)
+    {
+        if (menu == null || menu.gameScreen == null) return;
+        var home = menu.gameScreen.transform.Find("HomeButton");
+        var b = home != null ? home.GetComponent<UnityEngine.UI.Button>() : null;
+        if (b != null) b.interactable = on;
+    }
 
     // the wait, while stuck and the notice isn't up yet
     void Update()
@@ -507,7 +522,7 @@ public partial class GameManager : MonoBehaviour
         if (levelReported) return;
         levelReported = true;
     }
-    public void OpenMenu() => ShowMenu(levelOver);
+    public void OpenMenu() { if (!endWindowHeld) ShowMenu(levelOver); } // the guide's level-end steps (end window held): pause does nothing
     public void Resume() => menu.HideMenu();
 
     public void ShowRules() => menu.SetRulesVisible(true);

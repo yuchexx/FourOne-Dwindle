@@ -36,7 +36,6 @@ public class MenuView : MonoBehaviour
         public int pageCount = 1;
         public GameObject subTabs;
         public float selectedWidth;
-        public bool greenSelection;
         [System.NonSerialized] public float normalWidth;
         [System.NonSerialized] public Vector2 normalSubTabsPosition;
     }
@@ -52,7 +51,71 @@ public class MenuView : MonoBehaviour
             if (tab.subTabs != null)
                 tab.normalSubTabsPosition = ((RectTransform)tab.subTabs.transform).anchoredPosition;
             tab.button.onClick.AddListener(() => ShowRulesPage(tab.firstPage));
+            // the same hover as the Settings tabs and other buttons (lighter under the mouse), sub-tabs too
+            AddHover(tab.button);
+            if (tab.subTabs != null) foreach (var b in tab.subTabs.GetComponentsInChildren<Button>(true)) AddHover(b);
         }
+    }
+
+    static void AddHover(Button b) { if (b != null && b.GetComponent<ButtonHover>() == null) b.gameObject.AddComponent<ButtonHover>(); }
+
+    // the Rules pages' fixed dark greys (the cards, the demos' panels and roads): the theme in them like the panels. each
+    // image's own color is kept the first time, so a later theme change tints it again from there; palette-colored
+    // and colorful images (objects, rings, gold) are left alone
+    readonly System.Collections.Generic.Dictionary<Graphic, Color> darkSource = new();
+
+    // the pictures drawn in the scene (the Scoring cards): their fixed tile, road and door greys, as in a level
+    static readonly (Color c, RulesDemoUI.Look look)[] SceneLooks =
+    {
+        (new Color32(0xC1, 0xC4, 0xCC, 255), RulesDemoUI.Look.Square), (new Color32(0xDB, 0xDD, 0xE2, 255), RulesDemoUI.Look.Square),
+        (new Color32(0x28, 0x2D, 0x3A, 255), RulesDemoUI.Look.Road), (new Color32(0x2E, 0x32, 0x3C, 255), RulesDemoUI.Look.Road),
+        (new Color32(0x9E, 0xA3, 0xAD, 255), RulesDemoUI.Look.Door),
+    };
+    static RulesDemoUI.Look? SceneLook(Color c)
+    {
+        foreach (var (k, look) in SceneLooks)
+            if (Mathf.Abs(c.r - k.r) < 0.01f && Mathf.Abs(c.g - k.g) < 0.01f && Mathf.Abs(c.b - k.b) < 0.01f) return look;
+        return null;
+    }
+    void TintDarks(GameObject page)
+    {
+        foreach (var g in page.GetComponentsInChildren<Graphic>(true))
+        {
+            if (!(g is TMP_Text) && !RulesDemoUI.Looks.ContainsKey(g) && !darkSource.ContainsKey(g) && SceneLook(g.color) is RulesDemoUI.Look seen) RulesDemoUI.Looks[g] = seen; // the Scoring cards' tiles, roads, doors
+            if (RulesDemoUI.Looks.TryGetValue(g, out var look)) { var lc = RulesDemoUI.Of(look); lc.a = g.color.a; g.color = lc; continue; } // demo parts: the level's colors
+            if (g is TMP_Text || g.GetComponent<PaletteColor>() != null || g.GetComponent<Button>() != null) continue; // tabs and buttons are colored elsewhere
+            if (!darkSource.TryGetValue(g, out var own))
+            {
+                own = g.color;
+                float max = Mathf.Max(own.r, Mathf.Max(own.g, own.b)), min = Mathf.Min(own.r, Mathf.Min(own.g, own.b));
+                bool darkGrey = own.a > 0.5f && max < 0.4f && max - min < 0.1f;
+                darkSource[g] = darkGrey ? own : new Color(0, 0, 0, -1); // alpha -1: not one of them
+                if (!darkGrey) continue;
+            }
+            if (own.a < 0f) continue;
+            Color.RGBToHSV(own, out _, out _, out float v);
+            var c = UIPalette.Layered(own, v >= 0.26f ? UIPalette.Current.rulesPanels : UIPalette.Current.rulesRoads); c.a = own.a; // the Rules panels / roads colors
+            g.color = c;
+        }
+    }
+
+    // the Rules pages' yellow text (the page titles, the Scoring points): in the theme color lightened instead. each text's
+    // yellow parts are found once (as written in the scene), so a later theme change recolors them again
+    static readonly Color RulesYellow = new Color(0.96f, 0.77f, 0.33f); // #F5C454
+    readonly System.Collections.Generic.Dictionary<TMP_Text, string> yellowSource = new();
+    readonly System.Collections.Generic.HashSet<TMP_Text> yellowColor = new();
+    void YellowToContrast(TMP_Text t)
+    {
+        if (!yellowSource.ContainsKey(t))
+        {
+            yellowSource[t] = t.text.IndexOf("F5C454", System.StringComparison.OrdinalIgnoreCase) >= 0 ? t.text : null;
+            var c = t.color;
+            if (Mathf.Abs(c.r - RulesYellow.r) < 0.03f && Mathf.Abs(c.g - RulesYellow.g) < 0.03f && Mathf.Abs(c.b - RulesYellow.b) < 0.03f) yellowColor.Add(t);
+        }
+        var p = UIPalette.Current; bool lightVersion = UIPalette.LightVersion; // the light color version: the picked Rules colors
+        var tutorial = lightVersion ? p.LightTurn(p.rulesHighlightLight) : p.themeTint; // the theme color lightened, as before
+        if (yellowColor.Contains(t)) t.color = lightVersion ? p.LightTurn(p.rulesHeadingsLight) : p.text; // the headings (whole yellow texts): white, as the other screen titles
+        if (yellowSource[t] != null) t.text = System.Text.RegularExpressions.Regex.Replace(yellowSource[t], "#F5C454", "#" + ColorUtility.ToHtmlStringRGB(tutorial), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     // the title screen. startText: the Start button's text
@@ -136,8 +199,23 @@ public class MenuView : MonoBehaviour
 
         for (int i = 0; i < rulesPages.Length; i++)
             rulesPages[i].SetActive(i == currentRulesPage);
-        foreach (var star in rulesPages[currentRulesPage].GetComponentsInChildren<StarGraphic>())
-            if (star.name.StartsWith("StarResult4Icon")) StarSparkle.Set(star, true); // the Stars page's purple stars glitter
+        var purple = UIPalette.Current.purpleStar; // the theme color once one is chosen
+        foreach (var star in rulesPages[currentRulesPage].GetComponentsInChildren<StarGraphic>(true))
+            if (star.name.StartsWith("StarResult4Icon")) { star.color = purple; StarSparkle.Set(star, true); } // the Stars page's purple stars glitter
+        // the Rules page's colored words, all in its one theme color (rulesAccent, as the selected tabs)
+        var themeColor = UIPalette.LightVersion ? RulesDemoUI.HighlightText : UIPalette.Current.rulesAccent; // (light color version: the Rules Highlight pick)
+        rulesTintPending = true; // once the window shows (a page's demo builds its pieces as it first appears)
+        foreach (var t in rulesPages[currentRulesPage].GetComponentsInChildren<TMP_Text>(true)) // hidden ones too: the window opens after this (SetRulesVisible), so a theme change shows on the first open
+        {
+            YellowToContrast(t);
+            bool stars = t.name == "PurpleStarsCondition", title = t.name.EndsWith("Card_Title");
+            if (!stars && !title) continue;
+            var readable = t.GetComponent<ReadableRulesText>();
+            if (readable != null) readable.enabled = false;
+            if (stars) t.text = System.Text.RegularExpressions.Regex.Replace(t.text, "<color=#[0-9A-Fa-f]{6}>", "<color=#" + ColorUtility.ToHtmlStringRGB(themeColor) + ">"); // "Stage 2 hints"
+            if (title) t.color = UIPalette.LightVersion ? RulesDemoUI.HighlightText : themeColor; // the Scoring cards' titles (light color version: picked)
+            if (stars && UIPalette.LightVersion) t.color = UIPalette.Current.LightTurn(UIPalette.Current.rulesTextLight); // its words (light color version: the Rules text pick)
+        }
 
         // as the Levels page's arrows: both show (with more than one page), greyed at the ends
         bool several = rulesPages.Length > 1;
@@ -148,15 +226,15 @@ public class MenuView : MonoBehaviour
 
         rulesPageIndicator.text =
             $"{currentRulesPage + 1} / {rulesPages.Length}";
+        rulesPageIndicator.color = UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesPageLight) : UIPalette.Current.text; // white, as written (ReadableRulesText keeps it readable)
 
         var palette = UIPalette.Current;
         foreach (var tab in rulesTabs)
         {
             bool selected = currentRulesPage >= tab.firstPage && currentRulesPage < tab.firstPage + tab.pageCount;
-            Color selectedColor = tab.greenSelection ? RulesDemoUI.LightGreen : Color.Lerp(palette.button, palette.accent, .45f);
-            tab.button.targetGraphic.color = selected ? selectedColor : palette.button;
-            if (tab.greenSelection)
-                tab.button.GetComponentInChildren<TMP_Text>(true).color = selected ? palette.background : palette.text;
+            Color selectedColor = UIPalette.LightVersion ? palette.LightTurn(palette.rulesTabSelectedLight) : palette.accent; // every selected tab: the theme color
+            tab.button.targetGraphic.color = selected ? selectedColor : UIPalette.LightVersion ? palette.LightTurn(palette.rulesTabLight) : palette.button;
+            tab.button.GetComponentInChildren<TMP_Text>(true).color = UIPalette.LightVersion ? palette.LabelTurn(selected ? palette.rulesTabSelectedTextLight : palette.rulesTabTextLight, tab.button.targetGraphic.color) : selected || !(UIPalette.LightMode || UIPalette.HighContrast) ? Color.white : UIPalette.BestText(palette.button); // white; Light mode and High contrast pick black or white
             if (tab.selectedWidth > 0f)
             {
                 var rect = (RectTransform)tab.button.transform;
@@ -178,5 +256,33 @@ public class MenuView : MonoBehaviour
     {
         if (leaveDialog != null) leaveDialog.Close();
         if (endWindow != null) endWindow.Close();
+    }
+
+    void OnEnable()
+    {
+        UIPalette.Changed += RefreshTheme;
+    }
+
+    void OnDisable()
+    {
+        UIPalette.Changed -= RefreshTheme;
+    }
+
+    bool themeDirty;
+    bool rulesTintPending;
+    void LateUpdate()
+    {
+        if (rulesTintPending && rulesPopup != null && rulesPopup.activeInHierarchy) { rulesTintPending = false; TintDarks(rulesPopup); } // the whole window: pages, demos, the strips by the tabs
+        if (!themeDirty) return;
+        themeDirty = false;
+        RefreshThemeNow();
+    }
+    void RefreshTheme() => themeDirty = true;
+    void RefreshThemeNow()
+    {
+        if (rulesPopup != null && rulesPopup.activeInHierarchy)
+        {
+            ShowRulesPage(currentRulesPage);
+        }
     }
 }

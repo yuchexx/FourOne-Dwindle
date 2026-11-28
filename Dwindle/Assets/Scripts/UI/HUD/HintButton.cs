@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 // the hint button: a dot per stage used, the tile line (from stage 1), and a check before stage 2 (the answer),
 // which costs the purple stars
-public class HintButton : MonoBehaviour
+public class HintButton : MonoBehaviour, UnityEngine.EventSystems.IPointerEnterHandler, UnityEngine.EventSystems.IPointerExitHandler
 {
     public GameManager game;
     public Button button;
@@ -26,6 +26,7 @@ public class HintButton : MonoBehaviour
     void Start()
     {
         game.HintsChanged += Refresh;
+        UIPalette.Changed += Refresh; // a new theme color: the stage dots follow it
         MakeHideIcon();
         CloseConfirm();
         Refresh();
@@ -34,6 +35,7 @@ public class HintButton : MonoBehaviour
     void OnDestroy()
     {
         if (game != null) game.HintsChanged -= Refresh;
+        UIPalette.Changed -= Refresh;
     }
 
     void Update()
@@ -76,7 +78,7 @@ public class HintButton : MonoBehaviour
         if (hideLabel == null) return;
         var b = hideLabel.GetComponentInParent<Button>(true); // the drop-down it sits in is off until hovered: look in it anyway
         if (b == null) return;
-        // no background (it still takes the clicks): the scripts that repaint it (hover, palette colour) go first
+        // no background (it still takes the clicks): the scripts that repaint it (hover, palette color) go first
         var hover = b.GetComponent<ButtonHover>(); if (hover != null) Destroy(hover);
         foreach (var pc in b.GetComponents<PaletteColor>()) pc.enabled = false;
         b.transition = Selectable.Transition.None;
@@ -189,7 +191,7 @@ public class HintButton : MonoBehaviour
                 float w = orderDotSize + 6f; // a little space each side
                 ((RectTransform)holder.transform).sizeDelta = new Vector2(w, orderDotSize);
                 var le = holder.GetComponent<LayoutElement>(); le.preferredWidth = le.minWidth = w; le.preferredHeight = orderDotSize;
-                var obj = Instantiate(game.board.objectPrefab, holder.transform); // the game's object: its colour, the white arrow
+                var obj = Instantiate(game.board.objectPrefab, holder.transform); // the game's object: its color, the white arrow
                 obj.Setup(color, 60f); obj.Rect.localScale = Vector3.one * (orderDotSize / 60f); // drawn at the game's size, then shrunk whole: the triangle stays centred as on the board
                 obj.Face(Dir.E);
                 var rt = obj.Rect;
@@ -215,19 +217,33 @@ public class HintButton : MonoBehaviour
         orderParts.Add(t.gameObject);
     }
 
+    // the stage dots: opened = the full contrast color, not yet = a faint one; under the mouse (button or menu) the theme color, as the icon
+    [Tooltip("How visible a stage dot not opened yet is (the contrast color at this opacity)")] [Range(0f, 1f)] public float dotFaint = 0.4f;
+    bool dotsHovered;
+    public void OnPointerEnter(UnityEngine.EventSystems.PointerEventData e) { dotsHovered = true; Refresh(); }
+    public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) { dotsHovered = false; Refresh(); }
+    Color DotColor(bool opened)
+    {
+        var p = UIPalette.Current;
+        if (UIPalette.LightMode) return opened ? p.hintAccent : p.mutedText; // Light mode: as before
+        if (dotsHovered) return p.hover;
+        var c = p.contrastColor;
+        if (!opened) c.a = dotFaint;
+        return c;
+    }
+
     void Refresh()
     {
         int stage = game.HintStage;
         bool reached = stage == 1 && stage > shownStage; // stage 1 (the order) just came: its menu opens once, like a hover
         shownStage = stage;
         bool hidden = game.HintHidden;
-        var palette = UIPalette.Current;
         bool oneStage = game.Stage1Empty; // stage 1 skipped (e.g. Level 2): one dot, for the answer
         for (int i = 0; i < dots.Length; i++)
         {
             if (dots[i] == null) continue;
             dots[i].gameObject.SetActive(!oneStage || i == 0);
-            dots[i].color = (oneStage ? stage >= Hints.Stages : i < stage) ? palette.hintAccent : palette.mutedText;
+            dots[i].color = DotColor(oneStage ? stage >= Hints.Stages : i < stage);
         }
         if (tilesLine != null)
         {

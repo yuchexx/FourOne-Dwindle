@@ -121,7 +121,6 @@ public partial class GameManager
         yield return null; // the hints are drawn first, so the guide can point at them
         if (tutorial == null || levelOver || hints.Stage != stage) yield break;
         Session.MarkHintGuideSeen(stage);
-        if (stage >= Hints.Stages) Session.MarkHintGuideSeen(3); // the answer's guide covers the arrow too
         var hb = FindAnyObjectByType<HintButton>();
         tutorial.Play(Tutorials.HintGuide(this, hb, stage), this, () => { if (hb != null) hb.HoldOpen(false); });
     }
@@ -175,6 +174,24 @@ public partial class GameManager
         }
     }
     void QuietHintSounds() { quietFrame = Time.frameCount; hintSound = null; }
+
+    // the palette changed (a theme color, light mode): redraw the board's hints in it, without an answer sound
+    void RepaintHints()
+    {
+        RecolorObjects(); // the objects turn with the theme (before the hints, which use their colors)
+        if (tutorialButton != null && tutorialButton.targetGraphic != null) tutorialButton.targetGraphic.color = UIPalette.Current.tutorial; // the Tutorial button too
+        foreach (var tag in new[] { pausedTag, hintPausedTag }) if (tag != null) { tag.color = UIPalette.Current.tutorial; foreach (var t in tag.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.color = TutorialOverlay.NextTextColor; } // and the PAUSED tags
+        if (board != null) board.RepaintTheme(); // the board frames and placed tiles
+        if (level == null || board == null || board.Cells == null || busy) return;
+        QuietHintSounds();
+        DrawHints();
+    }
+    // a new theme (ObjectColors has turned the colors already): the open level's objects, rings and lines repainted (the score history draws current colors itself)
+    void RecolorObjects()
+    {
+        if (level == null || objects == null || board == null) return;
+        board.RepaintObjects(objects);
+    }
     void PlayHintSound()
     {
         if (hintSound is AudioManager.Sfx s && quietFrame != Time.frameCount) AudioManager.Play(s);
@@ -199,7 +216,7 @@ public partial class GameManager
         if (next != null && next != orderPlan) ShowOrderOf(next.Value);
     }
 
-    // stage 1's order for the hint box: each delivery's objects in order (colour, delivered yet)
+    // stage 1's order for the hint box: each delivery's objects in order (color, delivered yet)
     public List<List<(Color color, bool delivered)>> HintOrderLine()
     {
         var res = new List<List<(Color, bool)>>();
@@ -240,6 +257,8 @@ public partial class GameManager
             for (int y = 0; y < Cells.GetLength(1); y++)
                 if (Cells[x, y]?.tile != null) st.tiles[new Vector2Int(x, y)] = Cells[x, y].tile.Value;
         foreach (var o in objects) st.passed[o.spec.name] = new List<Vector2Int>(o.path);
+        // a starting tile still where it started, off every plan and not gone through: the player can move it (Level 1)
+        PlanMatcher.FreeOffPlanTiles(level, st, p => !Cells[p.x, p.y].locked && level.startTiles.Any(s => s.cell == p && s.tile == st.tiles[p]));
         return st;
     }
 

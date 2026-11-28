@@ -11,16 +11,42 @@ public static class RulesDemoUI
     public const float ChoiceRatio = .25f;
     public const float ChoiceOffset = .39f;
     public const float OutsideOffset = .446f;
-    public static readonly Color Gold = new Color(.96f, .77f, .33f);
-    public static readonly Color LightGreen = new Color(.68f, .88f, .47f);
-    public static readonly Color Red = new Color(1f, .29f, .32f);
-    public static readonly Color Blue = new Color(.31f, .49f, 1f);
-    public static readonly Color Path = new Color(.16f, .18f, .23f);
-    public static readonly Color TileFill = new Color(.82f, .84f, .89f);
-    public static readonly Color UsedFill = new Color(.45f, .47f, .53f);
+    public static Color Gold => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesMarksLight) : UIPalette.Current.contrastColor; // the demos' yellow marks (press, selection, outline, lock): the theme's contrast
+    public static Color ThemeText => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesStepLabelsLight) : UIPalette.Current.rulesAccent; // the Rules page's theme color, as the selected tabs (was a light green)
+    // the Rules text that was yellow (#F5C454): the theme color lightened; Highlight swaps that yellow in a rich text for it
+    public static Color HighlightText => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesHighlightLight) : UIPalette.Current.themeTint;
+    public static Color TutorialLink => UIPalette.LightVersion ? HighlightText : UIPalette.Current.rulesAccent; // "Level 1" in the Basics tutorial line (light color version: the Rules Highlight pick)
+    public static string Highlight(string s) => s.Replace("#F5C454", "#" + ColorUtility.ToHtmlStringRGB(HighlightText)); // (light color version: the Rules Highlight pick)
+    public static Color Red => ObjectColors.Red; // the objects' colors (ObjectColors)
+    public static Color Blue => ObjectColors.Blue;
     public static readonly Color Text = new Color(.96f, .97f, 1f);
-    public static readonly Color Muted = new Color(.75f, .78f, .84f);
-    public static readonly Color Panel = new Color(.235f, .245f, .30f);
+    public static Color Muted => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesMutedLight) : new Color(.75f, .78f, .84f);
+
+    // the level's colors: board frame, squares and tile backs, tile roads, locked squares, doors (each its own when no theme)
+    public enum Look { Board, Square, Road, Locked, Door, Mark }
+    static readonly Color PanelBase = new Color(.235f, .245f, .30f), PathBase = new Color(.16f, .18f, .23f),
+        TileBase = new Color(.82f, .84f, .89f), UsedBase = new Color(.45f, .47f, .53f), DoorBase = new Color(.61f, .63f, .68f);
+    public static Color Panel => UIPalette.Layered(PanelBase, UIPalette.Current.board); // the game's board color (the rest here: picked in the light color version)
+    public static Color TileFill => UIPalette.Layered(TileBase, UIPalette.LightVersion ? UIPalette.Current.rulesSquaresLight : UIPalette.Current.squares);
+    public static Color Path => UIPalette.LightVersion ? UIPalette.Layered(PathBase, UIPalette.Current.rulesRoadsLight) : UIPalette.ThemedTile(PathBase);
+    public static Color UsedFill => UIPalette.Layered(UsedBase, UIPalette.LightVersion ? UIPalette.Current.rulesLockedLight : UIPalette.Current.lockedSquares);
+    public static Color DoorFill => UIPalette.Layered(DoorBase, UIPalette.LightVersion ? UIPalette.Current.rulesDoorsLight : UIPalette.Current.doors);
+    public static Color Of(Look look) => look switch
+    {
+        Look.Board => Panel, Look.Square => TileFill, Look.Road => Path, Look.Locked => UsedFill, Look.Mark => Gold, _ => DoorFill
+    };
+
+    // each demo part's look, so a theme change repaints it (MenuView.TintDarks)
+    public static readonly System.Collections.Generic.Dictionary<Graphic, Look> Looks = new();
+    static void Remember(Graphic g, Color c)
+    {
+        if (c == Panel) Looks[g] = Look.Board;
+        else if (c == TileFill) Looks[g] = Look.Square;
+        else if (c == Path) Looks[g] = Look.Road;
+        else if (c == UsedFill) Looks[g] = Look.Locked;
+        else if (c == DoorFill) Looks[g] = Look.Door;
+        else if (c == Gold) Looks[g] = Look.Mark; // the yellow marks: the contrast color, kept up with the theme
+    }
 
     public static RectTransform Group(string name, Transform parent, Vector2 position, Vector2 size)
     {
@@ -41,6 +67,7 @@ public static class RulesDemoUI
     {
         var image = UIBuilder.NewImage(name, parent, color);
         Place(image.rectTransform, position, size);
+        Remember(image, color);
         return image;
     }
 
@@ -50,6 +77,7 @@ public static class RulesDemoUI
         var label = UIBuilder.NewText(name, parent, text, fontSize, Text, font);
         Place(label.rectTransform, position, size);
         label.alignment = alignment;
+        if (!name.EndsWith(" label")) label.gameObject.AddComponent<ReadableRulesText>();
         return label;
     }
 
@@ -70,6 +98,7 @@ public static class RulesDemoUI
     static Image Arm(string name, Transform parent, Vector2 min, Vector2 max)
     {
         var image = UIBuilder.NewImage(name, parent, Path);
+        Looks[image] = Look.Road;
         image.rectTransform.anchorMin = min;
         image.rectTransform.anchorMax = max;
         image.rectTransform.offsetMin = image.rectTransform.offsetMax = Vector2.zero;
@@ -78,7 +107,9 @@ public static class RulesDemoUI
 
     public static void SetUsed(RectTransform tile, bool used)
     {
-        tile.GetComponent<Image>().color = used ? UsedFill : TileFill;
+        var image = tile.GetComponent<Image>();
+        image.color = used ? UsedFill : TileFill;
+        Looks[image] = used ? Look.Locked : Look.Square;
     }
 
     public static RectTransform Actor(string name, Transform parent, Vector2 position, Color color,
@@ -109,6 +140,7 @@ public static class RulesDemoUI
         rect.gameObject.AddComponent<CanvasRenderer>();
         var ring = rect.gameObject.AddComponent<CircleGraphic>();
         ring.color = color;
+        Remember(ring, color); // the marks follow a theme change too
         ring.thickness = .22f;
         ring.raycastTarget = false;
         return ring;

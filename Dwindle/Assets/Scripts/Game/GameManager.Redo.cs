@@ -94,6 +94,7 @@ public partial class GameManager
         board.FinishUndo();
         DropPickedUp();
         board.HideGhost();
+        var keepSelected = selected; // the player's selection comes back after the replay (it borrows `selected`)
         selected = null;
         foreach (var answer in step.answers) redoAnswers.Enqueue(answer);
 
@@ -125,7 +126,7 @@ public partial class GameManager
             Report(new GameAction { kind = GameActionKind.Redo, undid = action.kind, tile = action.tile, board = action.board, square = action.square });
         }
         else redoAnswers.Clear();
-        selected = null;
+        selected = keepSelected != null && inventory.TryGetValue(keepSelected.Value, out var left) && left > 0 ? keepSelected : null; // kept unless none are left
         RefreshAll();
     }
 

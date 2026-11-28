@@ -57,7 +57,36 @@ public partial class BoardView : MonoBehaviour
     public Color cellColor = new Color(0.86f, 0.87f, 0.89f);
     public Color obstacleColor = new Color(0.22f, 0.22f, 0.25f);
     public Color tileColor = new Color(0.28f, 0.31f, 0.38f);
+    // the tiles' path color as shown: tileColor with the theme in it, deeper (UIPalette.ThemedTile)
+    public Color TileColor => UIPalette.ThemedTile(tileColor);
+    // the board's light squares, locked squares, obstacles and doors as shown: soft shades of the theme's hue (no theme:
+    // the Inspector colors)
+    public Color CellBase => UIPalette.Layered(cellColor, UIPalette.Current.squares);
+    public Color LockedBase => UIPalette.Layered(lockedCellColor, UIPalette.Current.lockedSquares);
+    public Color ObstacleBase => UIPalette.Layered(obstacleColor, UIPalette.Current.obstacles);
+    public Color DoorBase => UIPalette.Layered(doorColor, UIPalette.Current.doors);
+
+    // a theme change: the board frames and the placed tiles take the new colors
+    public void RepaintTheme()
+    {
+        foreach (var (frame, _) in frames) if (frame != null) frame.color = UIPalette.Current.boardFrame;
+        if (markersRoot != null) foreach (var ring in markersRoot.GetComponentsInChildren<DestinationView>(true)) ring.SetHole(UIPalette.Current.boardFrame);
+        foreach (var (_, bar, badge) in doorViews) { if (bar != null) bar.GetComponent<Graphic>().color = DoorBase; if (badge != null) badge.GetComponent<Graphic>().color = DoorBase; }
+        foreach (var (_, _, badge) in doorViews) if (badge != null) foreach (var img in badge.GetComponentsInChildren<Image>(true)) if (img.name == DoorSymbols.ImageName) { img.color = UIPalette.Current.DoorSymbol; img.rectTransform.sizeDelta = badge.sizeDelta * DoorSymbols.scale; } // the symbols too (color, size)
+        foreach (var copies in doorHighlights.Values) foreach (var c in copies) if (c != null && c.activeSelf) foreach (var img in c.GetComponentsInChildren<Image>(true)) img.color = img.name == DoorSymbols.ImageName ? UIPalette.Current.DoorSymbol : DoorHover; // a lit door pair too
+        foreach (var m in breakMarks.Values) if (m != null && m.TryGetComponent<Image>(out var tintImage)) tintImage.color = BreakTint; // tile-break tints too
+        if (Cells == null) return;
+        foreach (var cell in Cells)
+        {
+            if (cell == null) continue;
+            if (cell.view != null && cell.view.background != null) cell.view.background.color = CellColor(cell); // squares, locked ones, obstacles
+            if (cell.tile != null && cell.tileView != null) cell.tileView.Show(cell.tile.Value, TileColor);
+        }
+        if (askingBg != null && choicesRoot != null && choicesRoot.childCount > 0) askingBg.color = CrossHighlight; // the junction still asking keeps its highlight
+    }
     public Color crossHighlightColor = new Color(0.98f, 0.88f, 0.55f);
+    public Color CrossHighlight => Application.isPlaying ? UIPalette.Current.contrastLight : crossHighlightColor; // a junction square while its arrows ask: the theme's contrast
+    UnityEngine.UI.Image askingBg; // the junction square whose arrows are up (its highlight)
     public Color lockedCellColor = new Color(0.62f, 0.64f, 0.69f); // a tile an object has gone through: it can no longer be returned
     [Range(0f, 1f)] public float ghostFade = 0.55f; // how far the hover preview fades toward the cell color
     public Color boardFrameColor = new Color(0.19f, 0.20f, 0.24f); // behind each board, so boards read as separate
@@ -65,7 +94,9 @@ public partial class BoardView : MonoBehaviour
     [Range(0f, 1f)] public float framePadding = 0.45f;
     public Color doorColor = new Color(0.62f, 0.64f, 0.68f); // every door, so none looks tied to one object
     public Color doorLabelColor = new Color(0.08f, 0.08f, 0.10f);
-    public Color doorHoverColor = new Color(0.98f, 0.82f, 0.35f); // both ends of a door pair while the mouse is over one
+    [Tooltip("Both ends of a door pair while the mouse is over one: the theme color's opposite hue, this pale")] [Range(0f, 1f)] public float doorHoverSaturation = 0.45f;
+    [Range(0f, 1f)] public float doorHoverBrightness = 1f;
+    public Color DoorHover => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.lightHomeStart) : UIPalette.Opposite(doorHoverSaturation, doorHoverBrightness); // both ends of a hovered pair (light color version: the pink of the main buttons)
     public Color flashColor = new Color(1f, 0.45f, 0.45f);
     public float flashHoldSeconds = 0.4f;
     public float flashFadeSeconds = 1.2f;
@@ -125,7 +156,7 @@ public partial class BoardView : MonoBehaviour
                 var rt = (RectTransform)view.transform;
                 rt.anchoredPosition = CellPos(p);
                 rt.sizeDelta = Vector2.one * (CellSize - CellGap); // a thin gap between cells
-                view.background.color = cellColor;
+                view.background.color = CellBase;
                 view.Init(p, onCellClicked, onCellRightClicked, ShowGhost, HideGhost);
                 view.board = this; // dragging a tile off the board (BoardView.Drag.cs)
                 Cells[p.x, p.y] = new Cell { view = view };
@@ -134,12 +165,13 @@ public partial class BoardView : MonoBehaviour
         foreach (var o in level.obstacles)
         {
             Cells[o.x, o.y].obstacle = true;
-            Cells[o.x, o.y].view.background.color = obstacleColor;
+            Cells[o.x, o.y].view.background.color = ObstacleBase;
         }
 
         doorHighlights.Clear();
         doorViews.Clear(); // for the tutorial (BoardView.Tutorial.cs)
         MakeDoorHighlightRoot();
+        MakeDoorsRoot();
         foreach (var door in level.doors) MakeDoor(door);
 
         // dotted lines from each start into the board and from the board out to each ring, drawn first so the
@@ -159,6 +191,7 @@ public partial class BoardView : MonoBehaviour
         {
             var dest = Instantiate(destinationPrefab, markersRoot);
             dest.Setup(spec.color, CellSize * ringSize);
+            dest.SetHole(UIPalette.Current.boardFrame); // the themed board behind it
             ((RectTransform)dest.transform).anchoredPosition = OutsidePos(spec.dest);
 
             var view = Instantiate(objectPrefab, objectsRoot);
@@ -260,7 +293,7 @@ public partial class BoardView : MonoBehaviour
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = (low + high) / 2f;
         rt.sizeDelta = high - low + Vector2.one * CellSize * 2f * Mathf.Max(FramePad, ringSize / 2f);
-        frame.color = boardFrameColor;
+        frame.color = UIPalette.Current.boardFrame;
     }
 
     void OnValidate()
@@ -270,19 +303,19 @@ public partial class BoardView : MonoBehaviour
         foreach (var (frame, b) in frames) LayOutFrame(frame, b);
     }
 
-    // a door: a gray bar along the edge, and a badge with its letter in the middle
+    // a door: a gray bar along the edge, and a badge with its pair's symbol in the middle
     void MakeDoor(DoorSpec door)
     {
         var mid = EdgePos(door.cell, door.side);
         bool horizontalEdge = door.side == Dir.N || door.side == Dir.S;
 
-        var bar = UIBuilder.NewImage("Door " + door.label, markersRoot, doorColor);
+        var bar = UIBuilder.NewImage("Door " + door.label, doorsRoot, DoorBase); // above the hints, below the objects
         bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         bar.rectTransform.anchoredPosition = mid;
         float length = CellSize * 0.7f, thickness = Mathf.Max(6f, CellSize * 0.1f);
         bar.rectTransform.sizeDelta = horizontalEdge ? new Vector2(length, thickness) : new Vector2(thickness, length);
 
-        var badge = UIBuilder.NewImage("Badge", bar.rectTransform, doorColor);
+        var badge = UIBuilder.NewImage("Badge", bar.rectTransform, DoorBase);
         badge.rectTransform.anchorMin = badge.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
         badge.rectTransform.anchoredPosition = Vector2.zero;
         badge.rectTransform.sizeDelta = Vector2.one * CellSize * 0.3f;
@@ -301,19 +334,22 @@ public partial class BoardView : MonoBehaviour
             hover.onExit = () => SetDoorHighlight(door.label, false);
         }
 
-        var letter = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
-        var lrt = (RectTransform)letter.transform;
-        lrt.SetParent(badge.rectTransform, false);
-        lrt.anchorMin = Vector2.zero;
-        lrt.anchorMax = Vector2.one;
-        lrt.offsetMin = lrt.offsetMax = Vector2.zero;
-        var text = letter.GetComponent<TextMeshProUGUI>();
-        text.text = door.label;
-        text.fontSize = CellSize * 0.22f;
-        text.fontStyle = FontStyles.Bold;
-        text.alignment = TextAlignmentOptions.Center;
-        text.color = doorLabelColor;
-        text.raycastTarget = false;
+        if (DoorSymbols.Add(badge.rectTransform, door.label, UIPalette.Current.DoorSymbol) == null) // the pair's symbol (past H: its letter)
+        {
+            var letter = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            var lrt = (RectTransform)letter.transform;
+            lrt.SetParent(badge.rectTransform, false);
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = lrt.offsetMax = Vector2.zero;
+            var text = letter.GetComponent<TextMeshProUGUI>();
+            text.text = door.label;
+            text.fontSize = CellSize * 0.22f;
+            text.fontStyle = FontStyles.Bold;
+            text.alignment = TextAlignmentOptions.Center;
+            text.color = doorLabelColor;
+            text.raycastTarget = false;
+        }
 
         // the hover highlight: a copy of this door in the highlight color, on a layer above the objects so an
         // object standing at the door doesn't hide it. it never takes clicks, and shows only while hovered
@@ -323,7 +359,7 @@ public partial class BoardView : MonoBehaviour
         foreach (var g in copy.GetComponentsInChildren<Graphic>(true))
         {
             g.raycastTarget = false;
-            if (g is Image) g.color = doorHoverColor;
+            if (g is Image && g.name != DoorSymbols.ImageName) g.color = DoorHover; // the symbol keeps its color
         }
         copy.transform.position = bar.transform.position;
         copy.SetActive(false);
@@ -335,10 +371,16 @@ public partial class BoardView : MonoBehaviour
     readonly Dictionary<string, List<GameObject>> doorHighlights = new Dictionary<string, List<GameObject>>();
     RectTransform doorHighlightRoot;
 
-    void SetDoorHighlight(string label, bool on)
+    public void SetDoorHighlight(string label, bool on)
     {
         if (!doorHighlights.TryGetValue(label, out var copies)) return;
-        foreach (var c in copies) if (c != null) c.SetActive(on);
+        var color = DoorHover; // now, so a theme change since the level loaded shows
+        foreach (var c in copies)
+        {
+            if (c == null) continue;
+            if (on) foreach (var img in c.GetComponentsInChildren<Image>(true)) img.color = img.name == DoorSymbols.ImageName ? UIPalette.Current.DoorSymbol : color; // the symbol in the current mode's color
+            c.SetActive(on);
+        }
     }
 
     // a layer just above the objects, lined up with them
@@ -356,6 +398,26 @@ public partial class BoardView : MonoBehaviour
         doorHighlightRoot.localScale = objectsRoot.localScale;
         doorHighlightRoot.SetSiblingIndex(objectsRoot.GetSiblingIndex() + 1);
     }
+
+    // the doors' own layer: above the tiles, rings and hints, just below the objects (lined up with the markers)
+    RectTransform doorsRoot;
+    void MakeDoorsRoot()
+    {
+        if (doorsRoot != null) UIBuilder.Clear(doorsRoot);
+        else
+        {
+            doorsRoot = (RectTransform)new GameObject("Doors", typeof(RectTransform)).transform;
+            doorsRoot.SetParent(markersRoot.parent, false);
+            doorsRoot.anchorMin = markersRoot.anchorMin;
+            doorsRoot.anchorMax = markersRoot.anchorMax;
+            doorsRoot.pivot = markersRoot.pivot;
+            doorsRoot.anchoredPosition = markersRoot.anchoredPosition;
+            doorsRoot.sizeDelta = markersRoot.sizeDelta;
+            doorsRoot.localScale = markersRoot.localScale;
+        }
+        KeepDoorsOnTop();
+    }
+    void KeepDoorsOnTop() { if (doorsRoot == null) return; doorsRoot.SetAsLastSibling(); doorsRoot.SetSiblingIndex(objectsRoot.GetSiblingIndex()); } // right under the objects (from the end, so the index is right)
 
     // the dotted lines at the starts and rings
     [Header("Start and ring lines")]
@@ -439,6 +501,19 @@ public partial class BoardView : MonoBehaviour
             bar.gameObject.SetActive(b - a > 0.5f);
             bar.anchoredPosition = from + dir * ((a + b) / 2f);
             bar.sizeDelta = Mathf.Abs(dir.x) > Mathf.Abs(dir.y) ? new Vector2(b - a, thick) : new Vector2(thick, b - a);
+        }
+    }
+
+    // a new theme: each object, its ring and its dotted lines in its object's color now
+    public void RepaintObjects(List<MovingObject> objects)
+    {
+        foreach (var o in objects)
+        {
+            if (o.view != null && o.view.body != null) o.view.body.color = o.spec.color;
+            if (o.dest != null && o.dest.ring != null) o.dest.ring.color = o.spec.color;
+            foreach (var lines in new[] { startLines, ringLines })
+                if (lines.TryGetValue(o.spec, out var line) && line != null && line.root != null)
+                    foreach (var g in line.root.GetComponentsInChildren<Graphic>(true)) { var c = o.spec.color; c.a = g.color.a; g.color = c; }
         }
     }
 
@@ -599,7 +674,7 @@ public partial class BoardView : MonoBehaviour
         cell.tile = t;
         if (cell.tileView != null) Destroy(cell.tileView.gameObject);
         cell.tileView = Instantiate(tilePrefab, cell.view.transform);
-        cell.tileView.Show(t, tileColor);
+        cell.tileView.Show(t, TileColor);
     }
 
     public void ClearTile(Vector2Int p)
@@ -611,7 +686,7 @@ public partial class BoardView : MonoBehaviour
 
     // a cell's own color: dark for an obstacle, darker for a tile an object has used.
     // closed (for the tutorial, see BoardView.Tutorial.cs): dimmed
-    Color CellColor(Cell cell) => cell.obstacle ? obstacleColor : cell.locked ? lockedCellColor : cellColor;
+    Color CellColor(Cell cell) => cell.obstacle ? ObstacleBase : cell.locked ? LockedBase : CellBase;
 
     // an object went through this tile: from now on it can't be returned to the supply
     public void SetLocked(Vector2Int p, bool locked)
@@ -656,7 +731,7 @@ public partial class BoardView : MonoBehaviour
         var t = draggedFrom != null ? draggedTile : previewTile?.Invoke(); // a board tile being dragged previews itself
         if (t == null || cell == null || cell.obstacle || cell.tile != null) return;
         ghost = Instantiate(tilePrefab, cell.view.transform);
-        ghost.Show(t.Value, Color.Lerp(tileColor, cellColor, ghostFade));
+        ghost.Show(t.Value, Color.Lerp(TileColor, CellBase, ghostFade));
         ghostCell = p;
         ghostChanged?.Invoke(p, t); // show tile breaks
     }
@@ -801,8 +876,10 @@ public partial class BoardView : MonoBehaviour
     public IEnumerator AskDirection(MovingObject o, List<Dir> options, Dir? hinted = null)
     {
         var cellBg = Cells[o.pos.x, o.pos.y].view.background;
-        cellBg.color = crossHighlightColor;
+        cellBg.color = CrossHighlight;
+        askingBg = cellBg; // a theme change meanwhile repaints it in the new contrast (RepaintTheme)
         yield return AskDirectionAt(o, CellPos(o.pos), options, hinted);
+        askingBg = null;
         cellBg.color = CellColor(Cells[o.pos.x, o.pos.y]);
     }
 
@@ -929,6 +1006,7 @@ public partial class BoardView : MonoBehaviour
     [Header("Break marks (Settings: show tile breaks)")]
     [Tooltip("The light tint over a tile that would break (its alpha: how see-through)")]
     public Color breakTint = new Color(0.86f, 0.2f, 0.2f, 0.2f);
+    [Tooltip("Light color version: how strong the vivid red break tint is")] [Range(0f, 1f)] public float lightBreakTint = 0.35f;
     readonly Dictionary<Vector2Int, GameObject> breakMarks = new Dictionary<Vector2Int, GameObject>();
 
     // every tile that could break gets the same tint (sure or only for some arrows)
@@ -952,27 +1030,28 @@ public partial class BoardView : MonoBehaviour
         breakMarks.Remove(c);
     }
 
+    Color BreakTint => UIPalette.LightVersion ? new Color(HudView.LightLostFlash.r, HudView.LightLostFlash.g, HudView.LightLostFlash.b, lightBreakTint) : breakTint; // (light color version: the vivid red)
     // a light red tint over the square
     void BreakMark(Vector2Int c)
     {
         var cell = Cells[c.x, c.y];
         if (cell == null || breakMarks.ContainsKey(c)) return;
-        var tint = UIBuilder.NewImage("BreakMark", cell.view.transform, breakTint).rectTransform;
+        var tint = UIBuilder.NewImage("BreakMark", cell.view.transform, BreakTint).rectTransform;
         UIBuilder.Fill(tint);
         breakMarks[c] = tint.gameObject;
     }
 
+    Color FlashColor => UIPalette.LightVersion ? HudView.LightLostFlash : flashColor; // (light color version: the vivid red)
     // briefly tints a cell red so the player sees where a tile was removed
     IEnumerator Flash(Image img)
     {
-        img.color = flashColor;
-        yield return new WaitForSeconds(flashHoldSeconds);
+        for (float t = 0; t < flashHoldSeconds; t += Time.deltaTime) { img.color = FlashColor; yield return null; } // read each frame: a mode change shows at once
         for (float t = 0; t < flashFadeSeconds; t += Time.deltaTime)
         {
-            img.color = Color.Lerp(flashColor, cellColor, t / flashFadeSeconds);
+            img.color = Color.Lerp(FlashColor, CellBase, t / flashFadeSeconds);
             yield return null;
         }
-        img.color = cellColor;
+        img.color = CellBase;
     }
 
     // undo: the last round plays backwards, like a rewound video. every slide and teleport of a round is recorded (StartRecording, with the undo snapshot)
@@ -1073,7 +1152,7 @@ public partial class BoardView : MonoBehaviour
     void TileGoes(Cell cell, TileType type)
     {
         var standIn = Instantiate(tilePrefab, cell.view.transform);
-        standIn.Show(type, tileColor);
+        standIn.Show(type, TileColor);
         trips.Add(new Trip { square = (RectTransform)cell.view.transform, type = type, toSupply = true, standIn = standIn.gameObject });
     }
 
@@ -1118,7 +1197,7 @@ public partial class BoardView : MonoBehaviour
             foreach (var step in rewind.steps)
                 if (step.kind == StepKind.Used && Cells[step.cell.x, step.cell.y] is Cell used)
                 {
-                    used.view.background.color = lockedCellColor;
+                    used.view.background.color = LockedBase;
                     greyedForRewind.Add(step.cell);
                 }
             // the placed tile is back on its square for the whole rewind, even if a delivery broke it, and leaves at the end
@@ -1247,7 +1326,7 @@ public partial class BoardView : MonoBehaviour
             if (slot == null || trip.square == null) continue;
             if (trip.standIn != null) trip.standIn.SetActive(false); // the traveling copy takes over
             var view = Instantiate(tilePrefab, canvasRoot);
-            view.Show(trip.type, tileColor);
+            view.Show(trip.type, TileColor);
             flyingCopies.Add(view.gameObject);
             var rt = (RectTransform)view.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);

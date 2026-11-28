@@ -65,6 +65,11 @@ public partial class GameManager
         board.animateUndo = Session.animateUndo;
     }
 
+    // for the tutorial (taking a move back the way Undo shows it): the placement on top still has an answered arrow
+    // question (undo by step goes back to it first), and whether a rewind is still playing
+    public bool PlacementHasAnsweredChoice => history.CanUndo && history.Peek().choices.Exists(c => c.answered);
+    public bool UndoAnimating => board.UndoPlaying;
+
     void UndoBy(bool byStep)
     {
         if (levelOver || !history.CanUndo || redoingChoice) return;
@@ -84,13 +89,12 @@ public partial class GameManager
         hud.ResetSlotFlashes();
         busy = false;
         board.HideGhost();
-        selected = null; // undo leaves no tile selected
         DropPickedUp();
 
         var shownSupply = new Dictionary<TileType, int>(inventory); // the counts before the undo
         Restore(snapshot);
         // the supply bar keeps its old counts until the rewound tile has traveled back to it (or from it)
-        hud.ShowSupplyDuringRewind(shownSupply);
+        hud.ShowSupplyDuringRewind(shownSupply, selected);
         board.PlayUndo(objects, hud.SlotIconRect, () => hud.RefreshInventory(inventory, selected));
         UpdateStuck(); // the banner goes if this made the level winnable again
         // for the tutorial, and for analytics: what it took back (the placement or take-back, with its tile and square)
@@ -114,7 +118,6 @@ public partial class GameManager
         hud.ResetSlotFlashes();
         busy = true; // mid-round: the hints wait for the round to end before judging the board
         board.HideGhost();
-        selected = null;
         DropPickedUp();
         stuck = false;
         HideStuckNotice();
@@ -126,7 +129,7 @@ public partial class GameManager
         var o = objects[choice.obj];
         var partner = choice.door != null ? level.Partner(choice.door) : null;
         o.view.Rect.anchoredPosition = partner != null ? board.EdgePos(partner.cell, partner.side) : board.CellPos(o.pos);
-        hud.ShowSupplyDuringRewind(shownSupply);
+        hud.ShowSupplyDuringRewind(shownSupply, selected);
         board.PlayUndo(objects, hud.SlotIconRect, () => hud.RefreshInventory(inventory, selected));
         if (placement.rewind != null) lastPlaced = placement.rewind.placedAt; // for the hints: the square whose round this is
         placedForHints = true; // stage 3 judges the placement again once this round ends

@@ -4,8 +4,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// the ending screen after the last level (GameManager.ShowMenu): a title, the totals, a row per colour group, confetti
-// in the groups' colours, and a Continue icon (the end window is under it). built in code, as the level pop-ups
+// the ending screen after the last level (GameManager.ShowMenu): a title, the totals, a row per color group, confetti
+// in the groups' colors, and a Continue icon (the end window is under it). built in code, as the level pop-ups
 public class FinaleScreen : MonoBehaviour
 {
     const float W = 900f, ConfettiSeconds = 7f; // bits that fall out are sent back to the top till then, then the rest fall away
@@ -54,7 +54,7 @@ public class FinaleScreen : MonoBehaviour
         float h = 120f + 3 * rowH + 40f + groups * rowH + 100f;
         var panel = Box("Panel", rt, Vector2.zero, new Vector2(W, h), Color.clear); // no card: the content straight on the screen
         var prt = panel.rectTransform;
-        Text("Title", prt, new Vector2(0f, h / 2 - 40f), new Vector2(W, 64f), "<b>You finished Dwindle!</b>", 52, font, p.text);
+        Text("Title", prt, new Vector2(0f, h / 2 - 40f), new Vector2(W, 64f), "<b>You finished Dwindle!</b>", 52, font, p.hudText); // the title in the HUD text color (the theme's contrast), as the other titles
 
         // the totals: all stars, then three gold stars and three purple stars, each with its count of levels
         // a small centred table: the label (or the stars) ends just left of the middle, the count starts just right of it
@@ -75,33 +75,39 @@ public class FinaleScreen : MonoBehaviour
         Stars(y0 - rowH, p.star); Count(y0 - rowH, $"{three} / {levels} levels");
         Stars(y0 - 2 * rowH, p.purpleStar); Count(y0 - 2 * rowH, $"{purple} / {levels} levels");
 
-        // a row per colour group: its card shade, its name, its stars
+        // a row per color group: its card shade, its name, its stars
         float top = y0 - 3 * rowH - 30f;
         for (int g = 0; g < groups; g++)
         {
             float y = top - g * rowH;
             var c = groupColors != null && groupColors.Length > 0 ? groupColors[Mathf.Min(g, groupColors.Length - 1)] : p.accent;
             Box("Swatch", prt, new Vector2(-W / 2 + 160f, y), new Vector2(22f, 22f), c);
-            var n = Text("Name", prt, new Vector2(-W / 2 + 190f + 180f, y), new Vector2(360f, rowH), names[g], 22, font, p.text);
+            // its name, then which levels it covers (muted, a little smaller)
+            int first = -1, last = -1;
+            for (int i = 0; i < levels; i++) if (Mathf.Clamp(Levels.All[i].colorGroup, 0, groups - 1) == g) { if (first < 0) first = i; last = i; }
+            string range = first < 0 ? "" : first == last ? $"Level {first + 1}" : $"Levels {first + 1}-{last + 1}";
+            string label = range == "" ? names[g] : $"{names[g]}   <size=85%><color=#{ColorUtility.ToHtmlStringRGB(p.mutedText)}>{range}</color></size>";
+            var n = Text("Name", prt, new Vector2(-W / 2 + 190f + 210f, y), new Vector2(420f, rowH), label, 22, font, p.text);
             n.alignment = TextAlignmentOptions.MidlineLeft;
+            n.textWrappingMode = TextWrappingModes.NoWrap; // one line
             var s = Text("GroupStars", prt, new Vector2(W / 2 - 160f - 80f, y), new Vector2(160f, rowH), $"{gotStars[g]} / {maxStars[g]} stars", 22, font, p.text);
             s.alignment = TextAlignmentOptions.MidlineRight;
         }
 
-        // the buttons under the rows, as the game's icon buttons (icon, name under it, no background; hover colour and
+        // the buttons under the rows, as the game's icon buttons (icon, name under it, no background; hover color and
         // grow): Confetti (another round) and Home (the title screen)
         IconButton(prt, new Vector2(-60f, -h / 2 + 50f), "confetti", "Confetti", font, me.MoreConfetti);
         IconButton(prt, new Vector2(60f, -h / 2 + 50f), iconName, iconName == "home" ? "Home" : "Back", font, me.Close);
 
         me.confettiArea = rt;
-        me.confettiColors = confettiColors != null && confettiColors.Length > 0 ? confettiColors : new[] { p.star, p.purpleStar, p.accent, p.text }; // colourful
+        me.confettiColors = confettiColors != null && confettiColors.Length > 0 ? confettiColors : new[] { p.star, p.purpleStar, p.accent, p.text }; // colorful
         me.MakeConfetti(rt, me.confettiColors);
         me.started = Time.unscaledTime;
         AudioManager.Play(AudioManager.Sfx.LevelComplete); // the level-complete sound again
         return me;
     }
 
-    // falling bits in the groups' colours, over the panel
+    // falling bits in the groups' colors, over the panel
     void MakeConfetti(RectTransform parent, Color[] colors)
     {
         var layer = (RectTransform)new GameObject("Confetti", typeof(RectTransform)).transform;
@@ -161,7 +167,7 @@ public class FinaleScreen : MonoBehaviour
         done?.Invoke();
     }
 
-    // an icon button: a white icon with its name under it, no background; IconHover gives the hover colour and grow
+    // an icon button: a white icon with its name under it, no background; IconHover gives the hover color and grow
     static void IconButton(RectTransform parent, Vector2 pos, string iconName, string name, TMP_FontAsset font, Action onClick)
     {
         var root = Box(name + "Button", parent, pos, new Vector2(100f, 90f), Color.clear);
@@ -170,7 +176,8 @@ public class FinaleScreen : MonoBehaviour
         var tex = Resources.Load<Texture2D>("UIIcons/" + iconName);
         if (tex != null) icon.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
         icon.preserveAspect = true;
-        Text("Label", root.rectTransform, new Vector2(0f, -30f), new Vector2(100f, 26f), name, 18, font, Color.white);
+        var label = Text("Label", root.rectTransform, new Vector2(0f, -30f), new Vector2(100f, 26f), name, 18, font, Color.white);
+        foreach (Graphic g in new Graphic[] { icon, label }) { var pc = g.gameObject.AddComponent<PaletteColor>(); pc.role = UIPalette.Role.Text; pc.Apply(); } // white on dark, dark in light mode
         var b = root.gameObject.AddComponent<Button>();
         b.targetGraphic = root;
         b.onClick.AddListener(() => onClick());

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// the 36 levels in play order, in 6 colour groups; each group starts at a pop-up (LevelPopups). the Level Maker
+// the 36 levels in play order, in 6 color groups; each group starts at a pop-up (LevelPopups). the Level Maker
 // (Editor/LevelTools) writes LevelN() here and its best plans into Solutions.Generated.cs
 public static partial class Levels
 {
@@ -12,7 +12,7 @@ public static partial class Levels
     static readonly Color Orange = new(1.00f, 0.60f, 0.15f);
     static readonly Color Purple = new(0.62f, 0.42f, 0.90f);
 
-    // colour group names, shown on the Levels page
+    // color group names, shown on the Levels page
     public static string[] GroupNames => new[]
     {
         "Tiles and controls", "Junctions and combos", "Real play", "More than three objects", "Doors on one board", "Doors across boards",
@@ -59,7 +59,7 @@ public static partial class Levels
         Level36(),
     };
 
-    // labels and titles are the play number; teach levels need all 3 stars to unlock the next level; each colour
+    // labels and titles are the play number; teach levels need all 3 stars to unlock the next level; each color
     // group's first level names it on the Levels page
     static Levels()
     {

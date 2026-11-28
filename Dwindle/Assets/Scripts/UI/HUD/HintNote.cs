@@ -70,14 +70,14 @@ public class HintNote : MonoBehaviour
     void GuideButton(UIPalette p)
     {
         var row = UIBuilder.NewRow("GuideLine", transform, 6f);
-        var label = Text(row, "<u>" + guideLinkText + "</u>", fontSize, p.accent);
+        var label = Text(row, "<u>" + guideLinkText + "</u>", fontSize, p.ReadableAccent); // the accent, made readable on the panel
         label.raycastTarget = true;
         var b = label.gameObject.AddComponent<Button>();
         b.targetGraphic = label;
         b.onClick.AddListener(() => GuideClicked?.Invoke());
     }
 
-    // stage 1's delivery order as one line under the header: "1 ● ●   2 ●", each object's colour, faded once it's delivered.
+    // stage 1's delivery order as one line under the header: "1 ● ●   2 ●", each object's color, faded once it's delivered.
     // rebuilt on every hint redraw (the plan can change as the board does, and objects arrive)
     RectTransform orderRow;
      [System.NonSerialized] public float deliveredAlpha = 0.25f;

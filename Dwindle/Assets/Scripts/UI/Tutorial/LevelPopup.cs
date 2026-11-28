@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// the pop-ups before a colour group's first level (LevelData.popup): a title, a line or two, 1x1 demos drawn with the
+// the pop-ups before a color group's first level (LevelData.popup): a title, a line or two, 1x1 demos drawn with the
 // game's own tiles (a dot runs each tile's road), and a Continue icon. GameManager.StartGuide shows them
 public class LevelPopup : MonoBehaviour
 {
@@ -12,6 +12,7 @@ public class LevelPopup : MonoBehaviour
     class Demo
     {
         public string caption;
+        public bool endLines = true;            // the dotted lines at starts and rings
         public readonly List<(TileType? tile, Dir[] doors)> squares = new();
         public bool apart;                       // squares drawn as separate boards (a gap and a frame each)
         public TileType[] runTiles;              // the first square's tile for each run (a tile turning through its rotations)
@@ -22,6 +23,7 @@ public class LevelPopup : MonoBehaviour
         public List<(Dir d, RectTransform rt, int run)> arrows = new(); // run: the turn it belongs to (-1: every run)
         public Image cellBg; public Color cellColor, highlight; // the square, highlighted while the arrows show
         public float captionY;
+        public Rect area; public bool hasArea;   // the space its board must cover (squares, starts, rings, padding), from its middle
         public RectTransform captionRt; // placed by the pop-up's layout (Layouts)
         public bool oneBoard;                    // the squares as one board: one frame, empty squares shown
         public readonly List<(Vector2 at, bool across, string letter)> doorMarks = new(); // doors as in a level (bar + lettered badge), on edges, in square units
@@ -32,7 +34,7 @@ public class LevelPopup : MonoBehaviour
         public Vector2 choiceAt;                 // where the arrows centre, in square units ((0,0) = the first square's middle)
         public int gridW, gridH;                 // a square board (gridH > 1): its size; squares by (x, y) in gridTiles, (0,0) bottom left
         public readonly Dictionary<Vector2Int, TileType> gridTiles = new();
-        public List<Turn> turns;                 // runs by different objects: each run's own settings, object and ring in its colour
+        public List<Turn> turns;                 // runs by different objects: each run's own settings, object and ring in its color
         public int curRun = -1;
     }
 
@@ -47,6 +49,8 @@ public class LevelPopup : MonoBehaviour
 
     const float Cell = 90f, Gap = 46f, Run = 1.6f, Pause = 0.5f;
     readonly List<(Demo d, RectTransform root, List<ObjectView> objs, List<List<DestinationView>> rings)> demos = new();
+    // a demo board's frame: the board color
+    static Color PopupBoard => UIPalette.Current.boardFrame;
     Action onClose;
     float started;
 
@@ -65,10 +69,10 @@ public class LevelPopup : MonoBehaviour
         float panelW = textOnly ? 680f : 760f; float textW = textOnly ? 600f : 700f; // text only: a narrower card, the icon in its own row under the text
         int rowsTall = 1; foreach (var dm in list) rowsTall = Mathf.Max(rowsTall, dm.gridH);
         float demoH = textOnly ? 0f : Cell * (rowsTall + 1.7f) + 70f; // room for the start and ring outside the square
-        var panelImg = Box("Panel", rt, Vector2.zero, new Vector2(panelW, 100f), p.panel);
+        var panelImg = Box("Panel", rt, Vector2.zero, new Vector2(panelW, 100f), UIPalette.LightVersion ? p.LightTurn(p.rulesWindowLight) : p.panel); // (light color version: as the Rules window)
         var panel = panelImg.rectTransform;
-        var titleText = Text("Title", panel, Vector2.zero, new Vector2(700f, 44f), $"<b>{title}</b>", 32, font, p.text);
-        var bodyText = Text("Body", panel, Vector2.zero, new Vector2(textW, 76f), body, 23, font, p.text);
+        var titleText = Text("Title", panel, Vector2.zero, new Vector2(700f, 44f), $"<b>{title}</b>", 32, font, UIPalette.LightVersion ? p.LightTurn(p.rulesHeadingsLight) : p.contrastColor); // the theme's contrast color, as the Continue button (light color version: as the Rules headings)
+        var bodyText = Text("Body", panel, Vector2.zero, new Vector2(textW, 76f), body, 23, font, UIPalette.LightVersion ? p.LightTurn(p.rulesTextLight) : p.contrastLight); // the contrast color, lighter (light color version: as the Rules text)
         if (textOnly) bodyText.paragraphSpacing = 10f; // a little air between the lines
         float textH = bodyText.GetPreferredValues(body, textW, 0f).y + 4f; // as tall as its lines
         float bodyH = textOnly ? textH : Mathf.Max(76f, textH);
@@ -96,43 +100,87 @@ public class LevelPopup : MonoBehaviour
         }
 
         // Continue: the next icon
-        var button = Box("Continue", panel, new Vector2(panelW / 2 - 56f, -h / 2 + 40f), new Vector2(64f, 52f), p.accent);
+        var button = Box("Continue", panel, new Vector2(panelW / 2 - 56f, -h / 2 + 40f), new Vector2(64f, 52f), UIPalette.LightVersion ? p.Get(UIPalette.Role.MainButton) : p.contrastColor); // the contrast color (light color version: as the home screen's Start, pink)
         button.raycastTarget = true;
         var b = button.gameObject.AddComponent<Button>();
+        button.gameObject.AddComponent<ButtonHover>(); // lightens under the mouse, as the other buttons
         b.targetGraphic = button;
         var icon = Box("Icon", button.rectTransform, Vector2.zero, new Vector2(34f, 34f), Color.white);
         var tex = Resources.Load<Texture2D>("UIIcons/nextpage");
         if (tex != null) icon.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
         icon.preserveAspect = true;
-        icon.color = Color.white;
+        icon.color = UIPalette.LightVersion ? p.Get(UIPalette.Role.MainButtonText) : UIPalette.BestText(button.color); // (light color version: white) // black or white, whichever reads on it
         b.onClick.AddListener(popup.Close);
         popup.started = Time.unscaledTime;
 
-        // each pop-up's layout, set by hand: the card, title, text, the demos (middle, spacing), their captions, the icon
-        if (Layouts.TryGetValue(key, out var lay))
-        {
-            panel.sizeDelta = lay.panel;
-            titleText.rectTransform.anchoredPosition = lay.title;
-            bodyText.rectTransform.anchoredPosition = lay.body;
-            button.rectTransform.anchoredPosition = lay.button;
-            var groups = new List<RectTransform>();
-            foreach (Transform c in panel) if (c.name.StartsWith("Demo")) groups.Add((RectTransform)c);
-            for (int i = 0; i < groups.Count; i++) groups[i].anchoredPosition = lay.demos + new Vector2((i - (groups.Count - 1) / 2f) * lay.spacing, 0f);
-            foreach (var dm in list) if (dm.captionRt != null) dm.captionRt.anchoredPosition = lay.caption;
-        }
+        // each pop-up's layout (Layouts): the card, title, text, the demos, their captions, the icon
+        popup.key = key; popup.panelRt = panel; popup.titleRt = titleText.rectTransform; popup.bodyRt = bodyText.rectTransform;
+        popup.buttonRt = button.rectTransform; popup.list = list;
+        popup.ApplyLayout();
         return popup;
     }
 
-    // the layouts set by hand in Play mode (2026-11-26): card size, title and text places, the demos' middle and the gap
-    // between them, each caption's place from its demo's middle (under the board), the Continue icon
-    static readonly Dictionary<string, (Vector2 panel, Vector2 title, Vector2 body, Vector2 demos, float spacing, Vector2 caption, Vector2 button)> Layouts = new()
+    // a pop-up's layout: card size,
+    // title and text places, the demos' middle and the gap between them, the captions' offset from just under the boards,
+    // (the Continue button: the guide's Next button size, in the bottom-right corner, ButtonPad in)
+    class Layout
     {
-        { "tiles",     (new Vector2(700f, 450f), new Vector2(0f, 170f), new Vector2(0f, 120f), new Vector2(0f, -50f),  300f, new Vector2(0f, -70f), new Vector2(300f, -180f)) }, // Level 1
-        { "junctions", (new Vector2(700f, 450f), new Vector2(0f, 170f), new Vector2(0f, 120f), new Vector2(0f, -55f),  200f, new Vector2(0f, -70f), new Vector2(300f, -180f)) }, // Level 3
-        { "realplay",  (new Vector2(600f, 350f), new Vector2(0f, 100f), new Vector2(0f, -30f), Vector2.zero,            0f,   Vector2.zero,          new Vector2(250f, -135f)) }, // Level 5
-        { "groups",    (new Vector2(600f, 350f), new Vector2(0f, 70f),  new Vector2(0f, -30f), Vector2.zero,            0f,   Vector2.zero,          new Vector2(250f, -135f)) }, // Level 9
-        { "doors",     (new Vector2(700f, 600f), new Vector2(0f, 250f), new Vector2(0f, 150f), new Vector2(0f, -120f), 0f,   Vector2.zero,          new Vector2(300f, -258f)) }, // Level 18
+        public string key;
+        public Vector2 panel, title, body, demos;
+        public float spacing;
+        [Tooltip("From just under the lowest board (0, 0 = right under it)")] public Vector2 caption;
+    }
+    static readonly Vector2 ButtonSize = new Vector2(120f, 44f); // as the guide's Next button
+    const float ButtonPad = 20f;
+    // the layouts set by hand in Play mode (2026-11-26), then made taller for the guide-size button (the content moved down
+    // by half the extra, so it keeps its place from the top)
+    static readonly List<Layout> Layouts = new()
+    {
+        new Layout { key = "tiles",     panel = new Vector2(700f, 470f), title = new Vector2(0f, 180f), body = new Vector2(0f, 130f), demos = new Vector2(0f, -40f),  spacing = 300f }, // Level 1
+        new Layout { key = "junctions", panel = new Vector2(700f, 520f), title = new Vector2(0f, 205f), body = new Vector2(0f, 155f), demos = new Vector2(0f, -20f),  spacing = 220f }, // Level 3
+        new Layout { key = "realplay",  panel = new Vector2(600f, 380f), title = new Vector2(0f, 115f), body = new Vector2(0f, -15f) },                                                // Level 5
+        new Layout { key = "groups",    panel = new Vector2(600f, 380f), title = new Vector2(0f, 85f),  body = new Vector2(0f, -15f) },                                                // Level 9
+        new Layout { key = "doors",     panel = new Vector2(700f, 700f), title = new Vector2(0f, 300f), body = new Vector2(0f, 200f), demos = new Vector2(0f, -76f) },              // Level 18
     };
+
+    string key; RectTransform panelRt, titleRt, bodyRt, buttonRt; List<Demo> list;
+    void ApplyLayout()
+    {
+        var lay = Layouts.Find(l => l.key == key);
+        if (lay == null || panelRt == null) return;
+        panelRt.sizeDelta = lay.panel;
+        titleRt.anchoredPosition = lay.title;
+        bodyRt.anchoredPosition = lay.body;
+        buttonRt.sizeDelta = ButtonSize;
+        buttonRt.anchoredPosition = new Vector2(lay.panel.x / 2f - ButtonPad - ButtonSize.x / 2f, -lay.panel.y / 2f + ButtonPad + ButtonSize.y / 2f); // the bottom-right corner, as the guide's
+        var groups = new List<RectTransform>();
+        foreach (Transform c in panelRt) if (c.name.StartsWith("Demo")) groups.Add((RectTransform)c);
+        for (int i = 0; i < groups.Count; i++) groups[i].anchoredPosition = lay.demos + new Vector2((i - (groups.Count - 1) / 2f) * lay.spacing, 0f);
+        // one board under every demo, as in a level: around all their squares, starts and rings
+        bool any = false; Rect all2 = default;
+        for (int i = 0; i < groups.Count && i < list.Count; i++)
+        {
+            if (!list[i].hasArea) continue;
+            var r = list[i].area; r.position += groups[i].anchoredPosition;
+            all2 = any ? Rect.MinMaxRect(Mathf.Min(all2.xMin, r.xMin), Mathf.Min(all2.yMin, r.yMin), Mathf.Max(all2.xMax, r.xMax), Mathf.Max(all2.yMax, r.yMax)) : r;
+            any = true;
+        }
+        if (any)
+        {
+            // the board centred across the card's middle: as far out on both sides as the content reaches on its further side
+            // (the demos stay where they are)
+            float half = Mathf.Max(lay.demos.x - all2.xMin, all2.xMax - lay.demos.x);
+            all2 = Rect.MinMaxRect(lay.demos.x - half, all2.yMin, lay.demos.x + half, all2.yMax);
+            if (boardRt == null) boardRt = Box("Board", panelRt, Vector2.zero, Vector2.zero, PopupBoard).rectTransform;
+            boardRt.anchoredPosition = all2.center; boardRt.sizeDelta = all2.size;
+            int first = int.MaxValue; foreach (var g in groups) first = Mathf.Min(first, g.GetSiblingIndex());
+            if (first != int.MaxValue && boardRt.GetSiblingIndex() > first) boardRt.SetSiblingIndex(first); // behind the demos
+        }
+        // every caption at one height, just under the board
+        for (int i = 0; i < groups.Count && i < list.Count; i++)
+            if (list[i].captionRt != null) list[i].captionRt.anchoredPosition = new Vector2(0f, (any ? all2.yMin : 0f) - groups[i].anchoredPosition.y - 22f) + lay.caption;
+    }
+    RectTransform boardRt;
 
     void Close()
     {
@@ -180,7 +228,7 @@ public class LevelPopup : MonoBehaviour
             {
                 // one 3x3 board, two door pairs, as in a level; Red then Blue take turns, each pair lit in its turn.
                 // A (Red): both on the board's edge, one way out. B (Blue): the second B between two squares, arrows to pick a way
-                var d = new Demo { gridW = 3, gridH = 3, turns = new List<Turn>() };
+                var d = new Demo { gridW = 3, gridH = 3, turns = new List<Turn>(), endLines = true };
                 d.gridTiles[new Vector2Int(0, 2)] = TileType.CornerWN;
                 d.gridTiles[new Vector2Int(2, 0)] = TileType.CornerES;
                 d.gridTiles[new Vector2Int(0, 0)] = TileType.StraightH;
@@ -194,36 +242,51 @@ public class LevelPopup : MonoBehaviour
                 d.runs.Add(new[] { new[] { V(-0.5f, 0), V(0, 0), V(0.5f, 0), V(1, 1.5f), V(1, 2), V(1, 2.5f) } }); // Blue: into B, out of the middle B, picks up
                 d.turns.Add(new Turn { jumpAt = 2, stopAt = 3, choiceAt = V(1, 1.5f), choices = new[] { Dir.N, Dir.S }, chosen = Dir.N, door = "B" });
                 list.Add(d);
-                return ("Doors", "Go in a door, and come out of the one with the same letter.\nOn the board's edge, there's one way out.\nBetween two squares, pick a way.\n+50 for going through.", list);
+                return ("Doors", "Go in a door, and come out of the one with the same symbol.\nOn the board's edge, there's one way out.\nBetween two squares, pick a way.\n+50 for going through.", list);
             }
             case "teleport":
-                return ("Doors across boards", "Doors with the same letter are linked, even on different boards:\ngo in one, and you come out of the other.\nNot every door helps. Trace the roads first, or try it and undo.", list);
+                return ("Doors across boards", "Doors with the same symbol are linked, even on different boards:\ngo in one, and you come out of the other.\nNot every door helps. Trace the roads first, or try it and undo.", list);
         }
         return (key, "", list);
     }
 
-    // the squares (the game's cell colour and tile), door bars, the caption; the game's own objects and rings, sized and
+    // the squares (the game's cell color and tile), door bars, the caption; the game's own objects and rings, sized and
     // placed as on the board (objectSize, ringSize, endDistance), each run's rings at its paths' ends
-    static readonly Color[] RunColors = { new(0.92f, 0.30f, 0.30f), new(0.30f, 0.50f, 1.00f) }; // Red, Blue (Levels.cs)
+    static Color[] RunColors => new[] { ObjectColors.Red, ObjectColors.Blue }; // Red, Blue (ObjectColors)
     void Build(Demo d, RectTransform g, TMP_FontAsset font, BoardView board)
     {
         Image firstCell = null;
         float step = Cell + (d.apart ? Gap : 0f);
         var root = Group("Squares", g, Vector2.zero, new Vector2(step * d.squares.Count, Cell));
-        if (d.oneBoard) Box("Board", root, Vector2.zero, new Vector2(Cell * d.squares.Count + 14f, Cell + 14f), board != null ? board.boardFrameColor : Color.black);
-        if (d.gridH > 1) // a square board: one frame, every square, the tiles placed on it
+        // the board, as in a level: one frame around the squares and every start and ring (they sit on it), padded as
+        // BoardView pads it
         {
-            Box("Board", root, Vector2.zero, new Vector2(Cell * d.gridW + 14f, Cell * d.gridH + 14f), board != null ? board.boardFrameColor : Color.black);
+            float endOutB = board != null ? board.endDistance : 0.5f;
+            float pad = Cell * (board != null ? Mathf.Max(board.framePadding, board.ringSize / 2f) : 0.35f);
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            void Grow(Vector2 c, float half) { xMin = Mathf.Min(xMin, c.x - half); yMin = Mathf.Min(yMin, c.y - half); xMax = Mathf.Max(xMax, c.x + half); yMax = Mathf.Max(yMax, c.y + half); }
+            if (d.gridH > 1) for (int x = 0; x < d.gridW; x++) for (int y = 0; y < d.gridH; y++) Grow(Pos(d, new Vector2(x, y)), Cell / 2f);
+            for (int i = 0; i < d.squares.Count; i++) if (d.squares[i].tile != null || d.oneBoard) Grow(SquarePos(d, i), Cell / 2f);
+            foreach (var run in d.runs)
+                foreach (var path in run)
+                    if (path.Length >= 2) { var e = Extend(path, endOutB); Grow(Pos(d, e[0]), 0f); Grow(Pos(d, e[e.Length - 1]), 0f); }
+            if (xMin <= xMax)
+            {
+                d.area = Rect.MinMaxRect(xMin - pad, yMin - pad, xMax + pad, yMax + pad); d.hasArea = true; // the pop-up draws one board under all its demos (ApplyLayout)
+            }
+        }
+        if (d.gridH > 1) // a square board: every square, the tiles placed on it
+        {
             for (int x = 0; x < d.gridW; x++)
                 for (int y = 0; y < d.gridH; y++)
                 {
-                    var cell = Box("Cell", root, Pos(d, new Vector2(x, y)), Vector2.one * (Cell - 4f), board != null ? board.cellColor : Color.gray);
+                    var cell = Box("Cell", root, Pos(d, new Vector2(x, y)), Vector2.one * (Cell - 4f), board != null ? board.CellBase : Color.gray);
                     if (d.gridTiles.TryGetValue(new Vector2Int(x, y), out var gt) && board != null && board.tilePrefab != null)
                     {
                         var view = Instantiate(board.tilePrefab, cell.rectTransform);
                         var vrt = (RectTransform)view.transform;
                         vrt.anchorMin = Vector2.zero; vrt.anchorMax = Vector2.one; vrt.offsetMin = vrt.offsetMax = Vector2.zero;
-                        view.Show(gt, board.tileColor);
+                        view.Show(gt, board.TileColor);
                     }
                 }
         }
@@ -232,43 +295,54 @@ public class LevelPopup : MonoBehaviour
             var (tile, doors) = d.squares[i];
             var at = SquarePos(d, i);
             if (tile == null && !d.oneBoard) continue; // the gap between door ends (or between boards)
-            if (!d.oneBoard) Box("Board", root, at, Vector2.one * (Cell + 14f), board != null ? board.boardFrameColor : Color.black);
-            var cell = Box("Cell", root, at, Vector2.one * (Cell - 4f), board != null ? board.cellColor : Color.gray);
+            var cell = Box("Cell", root, at, Vector2.one * (Cell - 4f), board != null ? board.CellBase : Color.gray);
             if (i == 0) firstCell = cell;
             if (tile != null && board != null && board.tilePrefab != null)
             {
                 var view = Instantiate(board.tilePrefab, cell.rectTransform);
                 var vrt = (RectTransform)view.transform;
                 vrt.anchorMin = Vector2.zero; vrt.anchorMax = Vector2.one; vrt.offsetMin = vrt.offsetMax = Vector2.zero;
-                view.Show(tile.Value, board.tileColor);
-                if (i == 0) { d.view = view; d.tileColor = board.tileColor; }
+                view.Show(tile.Value, board.TileColor);
+                if (i == 0) { d.view = view; d.tileColor = board.TileColor; }
             }
             if (doors != null)
                 foreach (var side in doors)
                 {
                     var o = DirUtil.Offset(side);
                     bool across = side == Dir.N || side == Dir.S;
-                    var bar = Box("Door", root, at + new Vector2(o.x, o.y) * (Cell / 2f - 4f), across ? new Vector2(Cell - 20f, 8f) : new Vector2(8f, Cell - 20f), board != null ? board.doorColor : Color.white);
-                    Text("Letter", bar.rectTransform, Vector2.zero, new Vector2(30f, 30f), "<b>A</b>", 18, font, board != null ? board.doorLabelColor : Color.black);
+                    var bar = Box("Door", root, at + new Vector2(o.x, o.y) * (Cell / 2f - 4f), across ? new Vector2(Cell - 20f, 8f) : new Vector2(8f, Cell - 20f), board != null ? board.DoorBase : Color.white);
+                    DoorSymbols.Add(bar.rectTransform, "A", UIPalette.Current.DoorSymbol, Vector2.one * 30f * DoorSymbols.scale);
                 }
         }
-        d.doorColor = board != null ? board.doorColor : Color.gray;
-        d.doorLit = board != null ? board.doorHoverColor : Color.yellow;
+        d.doorColor = board != null ? board.DoorBase : Color.gray;
+        d.doorLit = board != null ? board.DoorHover : Color.yellow;
         foreach (var (pt, across, letter) in d.doorMarks) { var (bar, badge) = DoorMark(root, Pos(d, pt), across, letter, font, board); d.doorViews.Add((letter, bar, badge)); }
         if (!string.IsNullOrEmpty(d.caption))
         {
-            d.captionRt = Text("Caption", g, new Vector2(0f, d.captionY), new Vector2(g.sizeDelta.x, 30f), d.caption, 20, font, UIPalette.Current.mutedText).rectTransform;
+            d.captionRt = Text("Caption", g, new Vector2(0f, d.captionY), new Vector2(g.sizeDelta.x, 30f), d.caption, 20, font, UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesTextLight) : UIPalette.Current.contrastLight).rectTransform; // as the body text
         }
 
         float endOut = board != null ? board.endDistance : 0.5f;
-        // each path: its ends pushed out past the square's edge, where the board puts starts and rings
-        foreach (var run in d.runs)
-            for (int j = 0; j < run.Length; j++) run[j] = Extend(run[j], endOut);
+        // each path: its ends pushed out past the square's edge, where the board puts starts and rings, each with the
+        // board's dotted line back to the edge (drawn first, so the object and ring sit on top)
+        for (int ri = 0; ri < d.runs.Count; ri++)
+            for (int j = 0; j < d.runs[ri].Length; j++)
+            {
+                var path = d.runs[ri][j];
+                var ext = Extend(path, endOut);
+                if (d.endLines && board != null && board.showEndLines && path.Length >= 2)
+                {
+                    var color = RunColors[(d.turns != null ? ri : j) % RunColors.Length];
+                    EndDots(root, Pos(d, ext[0]), Pos(d, path[0]), color, board);
+                    EndDots(root, Pos(d, ext[ext.Length - 1]), Pos(d, path[path.Length - 1]), color, board);
+                }
+                d.runs[ri][j] = ext;
+            }
         var objs = new List<ObjectView>();
         var rings = new List<List<DestinationView>>();
         int most = 0;
         foreach (var r in d.runs) most = Mathf.Max(most, r.Length);
-        if (d.turns != null) most = d.runs.Count; // an object per run, in its own colour
+        if (d.turns != null) most = d.runs.Count; // an object per run, in its own color
         for (int ri = 0; ri < d.runs.Count; ri++)
         {
             var run = d.runs[ri];
@@ -278,6 +352,7 @@ public class LevelPopup : MonoBehaviour
                 if (board == null || board.destinationPrefab == null) continue;
                 var ring = Instantiate(board.destinationPrefab, root);
                 ring.Setup(RunColors[(d.turns != null ? ri : j) % RunColors.Length], Cell * board.ringSize);
+                ring.SetHole(PopupBoard); // on the board, as in a level
                 var rrt = (RectTransform)ring.transform;
                 rrt.anchorMin = rrt.anchorMax = new Vector2(0.5f, 0.5f);
                 rrt.anchoredPosition = Pos(d, run[j][run[j].Length - 1]);
@@ -295,7 +370,7 @@ public class LevelPopup : MonoBehaviour
             objs.Add(o);
         }
         // the arrows a + or T shows when the object reaches its middle: the board's own arrow buttons, sized, placed and
-        // coloured as in a level (a quarter of a square, 0.39 out, in the object's colour), the square highlighted meanwhile
+        // colored as in a level (a quarter of a square, 0.39 out, in the object's color), the square highlighted meanwhile
         void Arrows(Dir[] choices, Vector2 center, int run)
         {
             if (choices == null || board == null || board.arrowButtonPrefab == null) return;
@@ -318,8 +393,19 @@ public class LevelPopup : MonoBehaviour
         }
         Arrows(d.choices, d.choiceAt, -1);
         if (d.turns != null) for (int ri = 0; ri < d.turns.Count; ri++) Arrows(d.turns[ri].choices, d.turns[ri].choiceAt, ri);
-        if (d.choices != null && board != null && d.doorMarks.Count == 0) { d.cellBg = firstCell; d.cellColor = board.cellColor; d.highlight = board.crossHighlightColor; }
+        if (d.choices != null && board != null && d.doorMarks.Count == 0) { d.cellBg = firstCell; d.cellColor = board.CellBase; d.highlight = board.CrossHighlight; }
         demos.Add((d, root, objs, rings));
+    }
+
+    // the board's dots from a start or ring to the square's edge, the last touching it (BoardView's size, gap, opacity)
+    static void EndDots(RectTransform parent, Vector2 from, Vector2 to, Color color, BoardView board)
+    {
+        float dot = Cell * board.endLineDotSize, step = dot + Cell * board.endLineGap, length = Vector2.Distance(from, to);
+        if (!(dot > 0f) || !(step > 0f) || length < dot) return;
+        var dir = (to - from) / length;
+        color.a *= board.endLineOpacity;
+        for (float t = length - dot / 2f; t >= dot / 2f; t -= step)
+            Box("Dot", parent, from + dir * t, Vector2.one * dot, color);
     }
 
     static Vector2[] Extend(Vector2[] path, float by)
@@ -397,6 +483,7 @@ public class LevelPopup : MonoBehaviour
         }
         if (d.cellBg != null) d.cellBg.color = stopped ? d.highlight : d.cellColor;
         float go = k < 0.4f ? k / 0.4f * toMiddle : k < 0.7f ? toMiddle : toMiddle + (k - 0.7f) / 0.3f * (total - toMiddle);
+        if (stopped && d.jumpAt == d.stopAt - 1) go += 0.001f; // a stop right after a door: just out of it, so it shows while the arrows ask (as in a level)
         return Along(d, path, total > 0f ? go / total : 1f);
     }
 
@@ -413,7 +500,7 @@ public class LevelPopup : MonoBehaviour
         for (int i = 1; i < path.Length; i++)
         {
             float seg = Seg(d, path, i);
-            if (i - 1 == d.jumpAt) { if (go <= seg) return (path[i], facing, true); go -= seg; continue; }
+            if (i - 1 == d.jumpAt) { if (go < seg) return (path[i], facing, true); go -= seg; continue; } // inside the door till the crossing ends (then out, shown)
             var v = path[i] - path[i - 1];
             facing = Mathf.Abs(v.x) > Mathf.Abs(v.y) ? (v.x > 0 ? Dir.E : Dir.W) : (v.y > 0 ? Dir.N : Dir.S);
             if (go <= seg) return (Vector2.Lerp(path[i - 1], path[i], seg > 0f ? go / seg : 1f), facing, false);
@@ -422,15 +509,15 @@ public class LevelPopup : MonoBehaviour
         return (path[path.Length - 1], facing, false);
     }
 
-    // a door as the board draws it (BoardView.MakeDoor): a bar along the edge, 0.7 of a square, and a badge with its letter
+    // a door as the board draws it (BoardView.MakeDoor): bar, badge, symbol
     static (Image bar, Image badge) DoorMark(RectTransform parent, Vector2 at, bool across, string letter, TMP_FontAsset font, BoardView board)
     {
-        var color = board != null ? board.doorColor : Color.gray;
+        var color = board != null ? board.DoorBase : Color.gray;
         float length = Cell * 0.7f, thickness = Mathf.Max(6f, Cell * 0.1f);
         var bar = Box("Door", parent, at, across ? new Vector2(length, thickness) : new Vector2(thickness, length), color);
         var badge = Box("Badge", bar.rectTransform, Vector2.zero, Vector2.one * Cell * 0.3f, color);
-        var t = Text("Letter", badge.rectTransform, Vector2.zero, Vector2.one * Cell * 0.3f, $"<b>{letter}</b>", Cell * 0.22f, font, board != null ? board.doorLabelColor : Color.black);
-        t.raycastTarget = false;
+        var ink = UIPalette.Current.DoorSymbol;
+        if (DoorSymbols.Add(badge.rectTransform, letter, ink) == null) Text("Letter", badge.rectTransform, Vector2.zero, Vector2.one * Cell * 0.3f, $"<b>{letter}</b>", Cell * 0.22f, font, ink).raycastTarget = false; // the pair's symbol (past H: its letter)
         return (bar, badge);
     }
 

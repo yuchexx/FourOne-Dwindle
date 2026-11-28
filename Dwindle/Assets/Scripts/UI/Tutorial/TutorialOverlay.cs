@@ -44,6 +44,7 @@ public class TutorialOverlay : MonoBehaviour
     public static TutorialOverlay HoverHints { get; private set; }
     public bool IsBubble(Transform t) => t.IsChildOf(bubble.transform);
     void OnDisable() { if (HoverHints == this) HoverHints = null; }
+    void OnDestroy() => UIPalette.Changed -= Repaint;
     Vector2 bubbleSize;
     bool nextClicked, backClicked;
     float shakeStart = -1; // when the frames started shaking; -1 = still
@@ -80,6 +81,8 @@ public class TutorialOverlay : MonoBehaviour
         this.canvas = canvas;
         this.style = style;
         root = (RectTransform)transform;
+        current = this;
+        UIPalette.Changed += Repaint; // kept while hidden too: a theme change while Settings is open shows when it closes
 
         // drawn in this order: dim, frames, blocker, bubble
         dimLayer = MakeLayer("Dim", root);
@@ -88,6 +91,9 @@ public class TutorialOverlay : MonoBehaviour
         blocker = MakeImage("Blocker", root, raycast: true);
         blocker.color = Color.clear; // still takes clicks
         Stretch(blocker.rectTransform);
+        // except over the pause button, More and the score: the player can always use them, mid-guide too
+        FindOpenAreas(canvas); // the pause button, More (Rules, Settings) and the score stay usable
+        LetPauseThrough(blocker);
 
         bubble = MakeImage("Bubble", root, raycast: true); // clicks on the bubble don't reach the game
         FromBottomLeft(bubble.rectTransform);
@@ -103,6 +109,7 @@ public class TutorialOverlay : MonoBehaviour
         var nrt = button.rectTransform; // bottom-right corner of the bubble
         nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(1, 0);
         var next = button.gameObject.AddComponent<Button>();
+        button.gameObject.AddComponent<ButtonHover>(); // lightens under the mouse, as the other buttons
         next.targetGraphic = button;
         next.onClick.AddListener(() => nextClicked = true);
 
@@ -115,6 +122,7 @@ public class TutorialOverlay : MonoBehaviour
         var brt = backButton.rectTransform; // the bottom-right corner too, moved left of Next in Show
         brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(1, 0);
         var back = backButton.gameObject.AddComponent<Button>();
+        backButton.gameObject.AddComponent<ButtonHover>();
         back.targetGraphic = backButton;
         back.onClick.AddListener(() => backClicked = true);
 
@@ -125,7 +133,7 @@ public class TutorialOverlay : MonoBehaviour
         Stretch(backLabel.rectTransform);
 
         // icons in place of the words (the plan): next, back
-        nextIcon = Icon(nrt, "nextpage"); Icon(brt, "prevpage");
+        nextIcon = Icon(nrt, "nextpage"); backIcon = Icon(brt, "prevpage");
         buttonLabel.gameObject.SetActive(false); backLabel.gameObject.SetActive(false);
 
     }
@@ -204,20 +212,26 @@ public class TutorialOverlay : MonoBehaviour
         }
     }
 
+    bool shownCanBack; // the step showing now had Back (for laying it out again)
+    string errorMessage; // the red note as written (its object names are swapped for colors when shown)
+
     // canBack: Back shows left of Next (TutorialController decides which steps get it)
     public void Show(TutorialStep s, bool canBack = false)
     {
         step = s;
+        shownCanBack = canBack;
         HoverHints = s != null && s.hoverHints ? this : (HoverHints == this ? null : HoverHints);
         nextClicked = backClicked = false;
         StopShake();
 
         // the style again each step, so Inspector changes in Play mode show up (the dim and frames take theirs in Layout)
-        bubble.color = UIPalette.Current.tutorial; // every guide box in the tutorial colour, dark text (the plan)
-        button.color = BubbleButton; // dark on the tutorial colour
-        buttonLabel.color = Color.white;
+        bubble.color = UIPalette.Current.tutorial; // every guide box in the tutorial color, dark text (the plan)
+        button.color = BubbleButton; // dark on the tutorial color
+        buttonLabel.color = ButtonInk(BubbleButton);
+        if (nextIcon != null) nextIcon.color = buttonLabel.color; // the icons in the label color (dark on a light button)
         backButton.color = BackColor;
-        backLabel.color = Color.white;
+        backLabel.color = ButtonInk(BackColor);
+        if (backIcon != null) backIcon.color = backLabel.color;
         text.color = NextTextColor;
         text.fontSize = style.fontSize;
         buttonLabel.fontSize = backLabel.fontSize = style.fontSize * 0.85f;
@@ -236,19 +250,20 @@ public class TutorialOverlay : MonoBehaviour
         // framed) with text is the Bubble Width in the Style; any other is as wide as its longest line or its buttons,
         // whichever is wider: up to that Bubble Width (longer lines wrap there), or with no limit for a step whose width
         // is below 0. a step's own width wins over both. no text: just the buttons
-        bool hasText = !string.IsNullOrEmpty(s.text);
+        string shown = Named(s.text); // object names as their colors
+        bool hasText = !string.IsNullOrEmpty(shown);
         bool centered = s.targets == null || s.targets.Length == 0;
         int buttons = canBack ? 2 : 1; // in a row from the right: Next, Back
         float buttonsWidth = buttons * style.buttonSize.x + (buttons - 1) * style.gap;
-        float snug = Mathf.Max(hasText ? text.GetPreferredValues(s.text).x + 1f : 0, buttonsWidth) + 2 * style.padding;
+        float snug = Mathf.Max(hasText ? text.GetPreferredValues(shown).x + 1f : 0, buttonsWidth) + 2 * style.padding;
         float width = s.bubbleWidth > 0 ? s.bubbleWidth
             : s.bubbleWidth < 0 ? snug
             : centered && hasText ? style.bubbleWidth
             : Mathf.Min(snug, style.bubbleWidth);
         if (doIt || s.bubble == BubbleSide.TopLeft) width = s.bubbleWidth > 0 ? s.bubbleWidth : TopLeftWidth; // do-it and top-left boxes: always the same width (also fits beside the Settings window)
         float textWidth = width - 2 * style.padding;
-        text.text = hasText ? s.text : "";
-        float textHeight = hasText ? text.GetPreferredValues(s.text, textWidth, 0).y : 0;
+        text.text = hasText ? shown : "";
+        float textHeight = hasText ? text.GetPreferredValues(shown, textWidth, 0).y : 0;
         text.rectTransform.anchoredPosition = new Vector2(0, -style.padding);
         text.rectTransform.sizeDelta = new Vector2(-2 * style.padding, textHeight);
         button.rectTransform.anchoredPosition = new Vector2(-style.padding, style.padding);
@@ -510,10 +525,16 @@ public class TutorialOverlay : MonoBehaviour
 
         // the dim: the screen cut along every hole's edges into a grid, and each row's run of cells outside
         // every hole dimmed as one piece. with no holes that's one piece over the whole screen
-        var xs = Cuts(holes.SelectMany(h => new[] { h.xMin, h.xMax }), size.x);
-        var ys = Cuts(holes.SelectMany(h => new[] { h.yMin, h.yMax }), size.y);
+        // (also left undimmed, with no frame: what the open areas show while hovered, e.g. the score's history)
+        var clear = new List<Rect>(holes);
+        foreach (var a in openAreas)
+            if (a != null && a.gameObject.activeInHierarchy)
+                foreach (var r in a.GetComponentsInChildren<HoverReveal>(false))
+                    if (r.target != null && r.target.activeInHierarchy && Around((RectTransform)r.target.transform, out var shown) && !holes.Any(h => h.Overlaps(shown))) clear.Add(shown); // an opened menu the step doesn't frame (one it frames shows through its frames only)
+        var xs = Cuts(clear.SelectMany(h => new[] { h.xMin, h.xMax }), size.x);
+        var ys = Cuts(clear.SelectMany(h => new[] { h.yMin, h.yMax }), size.y);
         bool Dimmed(int i, int j) =>
-            !holes.Any(h => h.Contains(new Vector2((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)));
+            !clear.Any(h => h.Contains(new Vector2((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)));
         int d = 0;
         for (int j = 0; j < ys.Count - 1; j++)
         {
@@ -524,6 +545,7 @@ public class TutorialOverlay : MonoBehaviour
                 int start = i;
                 while (i < xs.Count - 1 && Dimmed(i, j)) i++;
                 var piece = Pooled(dims, d++, dimLayer, "Dim", raycast: true);
+                LetPauseThrough(piece); // the dim takes clicks too: not over the pause button
                 piece.color = step.dim ? DimOn : Dim;
                 Place(piece.rectTransform, Rect.MinMaxRect(xs[start], ys[j], xs[i], ys[j + 1]));
             }
@@ -533,7 +555,7 @@ public class TutorialOverlay : MonoBehaviour
         // each hole's frame sits on the dim, just outside the hole, so it covers nothing in the hole
         float w = Mathf.Max(0f, style.frameWidth);
         int f = 0;
-        if (w > 0)
+        if (w > 0 && !step.noFrames)
             foreach (var h in holes)
             {
                 // one rounded outline per box (whole units, so every side draws the same width)
@@ -586,6 +608,19 @@ public class TutorialOverlay : MonoBehaviour
         PlaceBubble(all, toDo ? BubbleSide.TopLeft : step.bubble);
         if (step.alignTop != null && Around(step.alignTop(), out var at)) // its top level with that element's top
             Place(bubble.rectTransform, new Rect(new Vector2(bubble.rectTransform.anchoredPosition.x, Mathf.Max(style.gap, at.yMax - bubbleSize.y)), bubbleSize));
+        if (step.centerOn != null) // centred left to right on those elements, kept on screen
+        {
+            var on = new List<Rect>();
+            foreach (var find in step.centerOn)
+                if (find != null && Around(find(), out var r)) on.Add(r);
+            if (on.Count > 0)
+            {
+                float mid = (on.Min(h => h.xMin) + on.Max(h => h.xMax)) / 2f, g = style.gap;
+                float x = Mathf.Clamp(mid - bubbleSize.x / 2f, g, Mathf.Max(g, root.rect.width - g - bubbleSize.x));
+                Place(bubble.rectTransform, new Rect(new Vector2(x, bubble.rectTransform.anchoredPosition.y), bubbleSize));
+            }
+        }
+        if (step.stayPut) return; // where its side puts it, even over the boards: not moved off the frames (they may change)
         if (!toDo && step.bubbleBy != null && !ReferenceEquals(by, holes)
             && new Rect(bubble.rectTransform.anchoredPosition, bubbleSize).Overlaps(all))
             NextToHoles(holes, w); // no room beside the boards: next to what the step frames instead
@@ -643,6 +678,7 @@ public class TutorialOverlay : MonoBehaviour
 
     // the Next button's icon for a step (TutorialStep.buttonIcon, else the next arrow)
     Image nextIcon; string nextIconName = "nextpage";
+    Image backIcon;
     void SetNextIcon(string name)
     {
         name = string.IsNullOrEmpty(name) ? "nextpage" : name;
@@ -652,7 +688,7 @@ public class TutorialOverlay : MonoBehaviour
         nextIconName = name;
     }
 
-    // a wrong move's message: an error-coloured box just under the to-do box (top left), for a few seconds
+    // a wrong move's message: an error-colored box just under the to-do box (top left), for a few seconds
     Image errorBox; TMP_Text errorText; float errorUntil;
     public void ShowError(string message, float seconds)
     {
@@ -666,10 +702,11 @@ public class TutorialOverlay : MonoBehaviour
             errorText.rectTransform.offsetMin = new Vector2(style.padding, 6f);
             errorText.rectTransform.offsetMax = new Vector2(-style.padding, -6f);
         }
-        errorBox.color = UIPalette.Current.danger;
-        errorText.color = Color.white;
+        errorBox.color = ErrorColor();
+        errorText.color = NextTextColor; // the guide box's dark text
         errorText.fontSize = style.fontSize * 0.85f;
-        errorText.text = message;
+        errorMessage = message;
+        errorText.text = Named(message);
         PlaceError();
         errorBox.gameObject.SetActive(true);
         if (!gameObject.activeSelf) { if (step == null) SetDimAndBubble(false); gameObject.SetActive(true); root.SetAsLastSibling(); } // shown even with no step up
@@ -683,7 +720,7 @@ public class TutorialOverlay : MonoBehaviour
         var b = bubble.rectTransform;
         float x = style.gap * 2, top = root.rect.size.y - TopLeftBelow;
         bool yellowThere = bubble.gameObject.activeInHierarchy && Mathf.Abs(b.anchoredPosition.x - x) < 1f;
-        float w = TopLeftWidth;
+        float w = yellowThere ? b.rect.width : TopLeftWidth; // as wide as the guide box above it
         float h = errorText.GetPreferredValues(errorText.text, w - 2 * style.padding, 0f).y + 12f;
         float y = yellowThere ? b.anchoredPosition.y - 8f - h : top - h;
         FromBottomLeft(errorBox.rectTransform);
@@ -693,6 +730,53 @@ public class TutorialOverlay : MonoBehaviour
     public void HideError() { if (errorBox != null) errorBox.gameObject.SetActive(false); }
 
     public static Func<bool> HideWhile; // set by the game: true while the pause menu or Rules is open
+    public static Func<string, string> ColorNames; // set by the game: object names (Red, Blue...) as the colors they show now
+    static string Named(string s) => ColorNames != null && !string.IsNullOrEmpty(s) ? ColorNames(s) : s;
+
+    // the step on screen frames, labels or sits beside something inside `area` (e.g. Level 1's Settings step)
+    static TutorialOverlay current;
+    public static bool StepPointsInto(Transform area)
+    {
+        var s = current != null ? current.step : null;
+        if (s == null || area == null) return false;
+        bool In(Func<RectTransform>[] fs) => fs != null && fs.Any(f => { var r = f?.Invoke(); return r != null && r.IsChildOf(area); });
+        return In(s.targets) || In(s.bubbleBy) || (s.labels != null && s.labels.Any(l => In(l.parts)));
+    }
+
+    // a theme or palette change: the guide box, its picture and the red note take the new colors (frames and labels
+    // follow by themselves, they're colored every frame)
+    void Repaint()
+    {
+        if (bubble != null) bubble.color = UIPalette.Current.tutorial;
+        if (text != null) text.color = NextTextColor; // the box's text (light color version: white)
+        if (errorText != null) errorText.color = NextTextColor;
+        foreach (var p in pops) if (p.badge != null && p.badge.TryGetComponent(out TMP_Text pt)) pt.color = UIPalette.Current.tutorial; // floating points too
+        if (picture != null && step != null && step.drawPicture != null)
+        {
+            foreach (Transform c in picture) Destroy(c.gameObject);
+            step.drawPicture(picture);
+        }
+        if (errorBox != null) errorBox.color = ErrorColor();
+        if (button != null) { button.color = BubbleButton; buttonLabel.color = ButtonInk(BubbleButton); if (nextIcon != null) nextIcon.color = buttonLabel.color; } // the dark buttons in the new theme
+        if (backButton != null) { backButton.color = BackColor; backLabel.color = ButtonInk(BackColor); if (backIcon != null) backIcon.color = backLabel.color; }
+        // object names follow the colors: the box showing now laid out again with the new names (clicks kept), and the red note
+        if (step != null && gameObject.activeSelf && text != null && Named(step.text) != text.text)
+        {
+            bool next = nextClicked, back = backClicked;
+            Show(step, shownCanBack);
+            nextClicked = next; backClicked = back;
+        }
+        if (errorText != null && errorMessage != null) errorText.text = Named(errorMessage);
+    }
+
+    // the red note: the danger red lightened halfway toward the guide box's brightness, with the guide box's dark text
+    static Color ErrorColor()
+    {
+        if (UIPalette.LightVersion) return OkColor.Make(0.58f, 0.20f, 8f * Mathf.Deg2Rad); // the light color version: a raspberry red that sits with the pink
+        var p = UIPalette.Current;
+        float from = UIPalette.Luminance(p.danger), to = UIPalette.Luminance(p.themeTint); // toward the old guide color's brightness (not the pale contrast guide), so it stays red
+        return UIPalette.TintTo(p.danger, from + (to - from) * 0.25f); // a quarter of the way: still clearly red
+    }
     bool stepHidden; // the step's hideWhen is true right now
     CanvasGroup hideGroup;
     Rect? underLabel; // the label the bubble goes under (TutorialStep.bubbleUnderLabel), set by PlaceLabels
@@ -714,7 +798,7 @@ public class TutorialOverlay : MonoBehaviour
             {
                 if (boxes[li] == null) continue;
                 var r = boxes[li].Value;
-                var msg = step.labels[li].text;
+                var msg = Named(step.labels[li].text);
                 if (n == labelPool.Count)
                 {
                     var t = MakeText("BoxLabel", frameLayer);
@@ -764,7 +848,7 @@ public class TutorialOverlay : MonoBehaviour
                 tx.outlineWidth = step.labelsAsBoxes ? 0f : 0.25f;
                 if (step.labelsAsBoxes)
                 {
-                    tx.color = NextTextColor; tx.fontStyle = FontStyles.Normal; tx.text = step.labels[li].text; // like the guide box text
+                    tx.color = NextTextColor; tx.fontStyle = FontStyles.Normal; tx.text = Named(step.labels[li].text); // like the guide box text
                     // the main box's width, as far from the window's left edge as the main box is from its right (TutorialStep.bubbleBy = the window)
                     float bw = bubbleSize.x > 0 ? bubbleSize.x : TopLeftWidth;
                     if (sideCh == 'A') bw = Mathf.Min(bw, tx.GetPreferredValues(tx.text).x + 2 * style.padding + 4f); // above: as wide as its text
@@ -848,7 +932,7 @@ public class TutorialOverlay : MonoBehaviour
                 while (wordBadges.Count <= used) wordBadges.Add(MakeImage("WordBadge", (RectTransform)text.transform.parent, raycast: false));
                 var b = wordBadges[used++];
                 b.gameObject.SetActive(true);
-                b.color = UIPalette.Current.accent;
+                b.color = UIPalette.EnsureContrast(UIPalette.ShadeTheme, NextTextColor, 4.5f); // light enough for the dark text on it, any theme
                 var brt = b.rectTransform;
                 if (brt.GetSiblingIndex() > text.transform.GetSiblingIndex()) brt.SetSiblingIndex(text.transform.GetSiblingIndex()); // just behind the text (moved only when in front: setting it every frame swapped it with the text each time, so it flickered)
                 Vector3 pmin = brt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(min.x - 5f, min.y, 0f)));
@@ -898,10 +982,12 @@ public class TutorialOverlay : MonoBehaviour
     }
 
     // the Next button's label, dark on the palette's Tutorial yellow; the Back button, left of Next
-    public static readonly Color NextTextColor = new Color(0.08f, 0.08f, 0.10f); // the Tutorial button's too
-    static readonly Color BackColor = new Color(0.27f, 0.29f, 0.34f);
+    public static Color NextTextColor => UIPalette.LightVersion ? UIPalette.WhiteOn(UIPalette.Current.tutorial) : new Color(0.08f, 0.08f, 0.10f); // the Tutorial button's too (light color version: white)
+    static Color BackColor => UIPalette.LightVersion ? UIPalette.Current.lightGuideButton : UIPalette.Current.tutorialInContrast ? UIPalette.GuideShade(0.20f) : UIPalette.GuideShade(UIPalette.Luminance(new Color(0.27f, 0.29f, 0.34f))); // contrast guide: its hue at darkness 0.20 (picked); else the theme color as dark as the old grey
     const float TopLeftWidth = 330f, TopLeftBelow = 85f; // the to-do box: its width, and how far under the screen's top
-    static readonly Color BubbleButton = new Color(0.13f, 0.14f, 0.17f);
+    public static Color BubbleButton => UIPalette.LightVersion ? UIPalette.Current.lightGuideButton : UIPalette.Current.tutorialInContrast ? UIPalette.GuideShade(0.10f) : UIPalette.GuideShade(UIPalette.Luminance(new Color(0.13f, 0.14f, 0.17f))); // contrast guide: its hue at darkness 0.10 (picked); else a dark theme color
+    // a guide button's label and icon: black or white for its color (light color version: the titles pink)
+    static Color ButtonInk(Color button) => UIPalette.LightVersion ? UIPalette.Current.hudText : UIPalette.BestText(button);
 
     // 0, the screen's length and every cut between them, in order
     static List<float> Cuts(IEnumerable<float> cuts, float length) =>
@@ -993,5 +1079,36 @@ public class TutorialOverlay : MonoBehaviour
         var t = go.GetComponent<TextMeshProUGUI>();
         t.raycastTarget = false;
         return t;
+    }
+
+    // what the player can always use, mid-guide too (clicks reach them through the blocker and the dim): the pause button,
+    // the More button and its menu (Rules, Settings), and the score at the top right (its history shows on hover). the
+    // dock, Hints and the bottom-right controls stay blocked
+    readonly List<RectTransform> openAreas = new();
+    void FindOpenAreas(Canvas canvas)
+    {
+        openAreas.Clear();
+        foreach (var t in canvas.GetComponentsInChildren<RectTransform>(true))
+            if (t.parent != null && t.parent.name == "GameScreen" && (t.name == "HomeButton" || t.name == "MoreMenu" || t.name == "TopRight"))
+                openAreas.Add(t);
+    }
+    void LetPauseThrough(Image img) { if (openAreas.Count > 0 && img != null && img.GetComponent<PassThrough>() == null) img.gameObject.AddComponent<PassThrough>().areas = openAreas; }
+
+    // the guide's click blocker and dim let clicks through over those areas (each with what shows under it, e.g. the
+    // More menu's items), so they can be used
+    class PassThrough : MonoBehaviour, ICanvasRaycastFilter
+    {
+        public List<RectTransform> areas;
+        public bool IsRaycastLocationValid(Vector2 screen, Camera cam)
+        {
+            if (areas == null) return true;
+            foreach (var a in areas)
+            {
+                if (a == null || !a.gameObject.activeInHierarchy) continue;
+                foreach (var r in a.GetComponentsInChildren<RectTransform>(false)) // the area and whatever shows under it
+                    if (RectTransformUtility.RectangleContainsScreenPoint(r, screen, cam)) return false;
+            }
+            return true;
+        }
     }
 }

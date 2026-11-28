@@ -188,7 +188,7 @@ public class TutorialController : MonoBehaviour
                         overlay.HideError(); // the last one closes; it opens again after the undo, so each slip shows
                         dg.HoldLevelEnd(true);
                         yield return new WaitForSecondsRealtime(UndoDelay);
-                        if (step.wrongBackToArrows) dg.UndoChoiceStep(false); else dg.UndoPlacement(); // a wrong arrow: back to its arrows (the tile stays)
+                        if (step.wrongBackToArrows) dg.UndoChoiceStep(); else yield return UndoAsUndoDoes(dg); // a wrong arrow: back to its arrows (the tile stays); a placement: as Undo shows it
                         dg.HoldLevelEnd(false);
                         overlay.ShowError(n, 3f); // red, under the to-do box
                     }
@@ -297,8 +297,24 @@ public class TutorialController : MonoBehaviour
         return true;
     }
 
+    // a placement taken back the way the Undo button shows it: with undo by step on, back to each of its arrow questions
+    // in turn (each rewind played to its end, the arrows a moment), then the placement itself
+    IEnumerator UndoAsUndoDoes(GameManager g)
+    {
+        for (int guard = 0; guard < 8 && Session.undoByStep && g.PlacementHasAnsweredChoice; guard++)
+        {
+            g.UndoChoiceStep();
+            yield return null;
+            while (g.UndoAnimating) yield return null;
+            yield return new WaitForSecondsRealtime(0.25f); // the arrows show a moment, as after an Undo press
+        }
+        g.UndoPlacement();
+        yield return null;
+        while (g.UndoAnimating) yield return null;
+    }
+
     // the slip (a wrong way, or one object delivered alone) shows for UndoDelay, with the level held from ending (a
-    // wrong way can leave everyone blocked) and nothing clickable; then it's undone at once, with no rewind: a wrong
+    // wrong way can leave everyone blocked) and nothing clickable; then it's undone with the usual rewind (Animate undo in Settings): a wrong
     // way back to its arrow question (the tile stays), anything else the whole placement. then the coach's note for it
     // shows in the red box. Undo is called from here, not from inside the round that reported the action
     IEnumerator UndoWrongWay(GameAction action)
@@ -308,8 +324,8 @@ public class TutorialController : MonoBehaviour
         g.HoldLevelEnd(true);
         overlay.Block();
         yield return new WaitForSecondsRealtime(UndoDelay);
-        if (action.kind == GameActionKind.ChooseDirection) g.UndoChoiceStep(false);
-        else g.UndoPlacement(false); // the whole placement, whatever undo by step is set to
+        if (action.kind == GameActionKind.ChooseDirection) g.UndoChoiceStep(); // shown rewinding, as Undo does
+        else yield return UndoAsUndoDoes(g); // the whole placement, shown as Undo shows it
         g.HoldLevelEnd(false);
         undoing = null;
         overlay.Unblock();

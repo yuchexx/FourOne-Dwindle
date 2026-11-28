@@ -17,6 +17,7 @@ public class TileCard : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     Color tileColor;
     Image iconBack;      // the light square behind the tile (the Icon object's image)
     Color iconBackColor;
+    Color baseBackColor; // the prefab's own light color (no theme)
     Color backgroundColor; // the color without the hover
     bool hovered;
 
@@ -32,6 +33,10 @@ public class TileCard : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         this.type = type;
         tileColor = color;
         icon.Show(type, color);
+        // the light square behind it: a soft shade of the theme, as the board's squares
+        if (iconBack == null) { iconBack = iconRoot.GetComponent<Image>(); if (iconBack != null) baseBackColor = iconBack.color; }
+        iconBackColor = UIPalette.Layered(baseBackColor, UIPalette.Current.squares);
+        if (iconBack != null) iconBack.color = iconBackColor;
     }
 
     // the background color the card has when the mouse isn't over it
@@ -41,8 +46,22 @@ public class TileCard : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         ApplyBackground();
     }
 
-    void ApplyBackground() =>
-        background.color = hovered && button.interactable ? Color.Lerp(backgroundColor, Color.white, hoverLighten) : backgroundColor;
+    [Tooltip("Under the mouse, in play: the theme's contrast color at this opacity (a ghost of the selected look)")]
+    [Range(0f, 1f)] public float hoverGhost = 0.35f;
+    [Tooltip("Under the mouse while selected, in play: the contrast color at this opacity (the selected one: HudView Selected Ghost)")]
+    [Range(0f, 1f)] public float selectedHoverGhost = 0.65f;
+
+    // under the mouse (in play): a see-through contrast color, fainter on an unselected card than a selected one
+    void ApplyBackground()
+    {
+        if (!(hovered && button.interactable)) { background.color = backgroundColor; return; }
+        if (!Application.isPlaying) { background.color = Color.Lerp(backgroundColor, Color.white, hoverLighten); return; }
+        var c = UIPalette.Current.contrastColor;
+        bool selected = backgroundColor.a > 0.01f;
+        if (UIPalette.LightVersion) { background.color = Color.Lerp(c, Color.white, selected ? 0.3f : 0.5f); return; } // light color version: solid, lighter yellows (see-through looks muddy on the blue dock)
+        c.a = selected ? selectedHoverGhost : hoverGhost;
+        background.color = c;
+    }
 
     public void OnPointerEnter(PointerEventData eventData) { hovered = true; ApplyBackground(); }
     public void OnPointerExit(PointerEventData eventData) { hovered = false; ApplyBackground(); }
@@ -72,7 +91,7 @@ public class TileCard : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         if (iconBack == null)
         {
             iconBack = iconRoot.GetComponent<Image>();
-            if (iconBack != null) iconBackColor = iconBack.color;
+            if (iconBack != null) iconBackColor = baseBackColor = iconBack.color;
         }
         if (iconBack != null) iconBack.color = dimmed ? backColor : iconBackColor;
         if (icon != null) icon.Show(type, dimmed ? pathColor : tileColor);

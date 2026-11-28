@@ -15,6 +15,9 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     [Tooltip("What grows under the mouse. Empty: the button itself. Set it when the button holds more than its icon and name (the Hints button's menu)")]
     public Transform zoom;
 
+    [Tooltip("On: a white icon and name rest in the palette's HUD text color (the theme's contrast); colored ones keep theirs")]
+    public bool paletteRest = true;
+
     [Header("Hover")]
     [Tooltip("On: the hover color is the palette's Hover. Off: Hover Color")]
     [UnityEngine.Serialization.FormerlySerializedAs("accentHover")]
@@ -42,13 +45,33 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (label == null) label = GetComponentInChildren<TMP_Text>(true);
         if (zoom == null) zoom = transform;
         baseScale = zoom.localScale;
+        iconWhite = Whiteish(icon); // every white icon button (game screen and menus)
+        labelWhite = Whiteish(label);
+        if (icon != null) iconColor = icon.color; // their own colors from the start (else the first rest look would make them see-through)
+        if (label != null) labelColor = label.color;
         ready = true;
+    }
+
+    // white (or the palette's text color): the ones that rest in the HUD text color
+    bool iconWhite, labelWhite;
+    static bool Whiteish(Graphic g) => g != null && ((g.TryGetComponent(out PaletteColor pc) && (pc.role == UIPalette.Role.Text || pc.role == UIPalette.Role.ButtonText))
+        || (g.color.r > 0.9f && g.color.g > 0.9f && g.color.b > 0.9f));
+
+    // its resting look: its own colors, the white ones in the palette's HUD text color
+    void ApplyNormal()
+    {
+        Restore(icon, iconColor);
+        Restore(label, labelColor);
+        if (!paletteRest || UIPalette.Current == null) return;
+        var rest = UIPalette.Current.hudText;
+        if (iconWhite && icon != null) icon.color = new Color(rest.r, rest.g, rest.b, icon.color.a);
+        if (labelWhite && label != null) label.color = new Color(rest.r, rest.g, rest.b, label.color.a);
     }
 
     public void OnPointerEnter(PointerEventData e) => hovered = true;
     public void OnPointerExit(PointerEventData e) => hovered = false;
 
-    void OnEnable() => UIPalette.Changed += Repaint;
+    void OnEnable() { UIPalette.Changed += Repaint; repaint = true; } // the resting color once it shows
     void Repaint() => repaint = true; // the palette changed: redo the look in Update, after PaletteColor has run
 
     void OnDisable()
@@ -63,7 +86,7 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     void Update()
     {
         bool usable = button.IsInteractable();
-        if (repaint) { repaint = false; SetLook(Look.Normal); } // back to its own (new) colors, then the look again
+        if (repaint) { repaint = false; if (look == Look.Normal) ApplyNormal(); else SetLook(Look.Normal); } // back to its own (new) colors, then the look again
         SetLook(!usable ? Look.Disabled : hovered ? Look.Hover : Look.Normal);
         var target = usable && hovered ? baseScale * hoverScale : baseScale;
         if (zoom.localScale == target) return;
@@ -80,7 +103,7 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
             if (label != null) labelColor = label.color;
         }
         look = next;
-        if (look == Look.Normal) { Restore(icon, iconColor); Restore(label, labelColor); return; }
+        if (look == Look.Normal) { ApplyNormal(); return; }
         var hover = paletteHover && UIPalette.Current != null ? UIPalette.Current.hover : hoverColor;
         if (icon != null) icon.color = Pick(iconColor, hover);
         if (label != null) label.color = Pick(labelColor, hover);

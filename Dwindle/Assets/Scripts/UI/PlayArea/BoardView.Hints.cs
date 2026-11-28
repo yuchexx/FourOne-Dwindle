@@ -29,6 +29,7 @@ public partial class BoardView
     Graphic hintedArrow; // the plan's arrow while the game asks for a way (stage 3): it pulses in the Hint color
 
     static Color HintColor => UIPalette.Current.hint;
+    static Color HintPathColor => UIPalette.Current.HintPath; // the ghost tiles' roads
 
     // 1 at full, down to 1 - depth: for anything else that pulses with the hints (HintButton's lines)
     public float HintPulseLevel =>
@@ -115,21 +116,21 @@ public partial class BoardView
         squareGhosts.Add(t.gameObject);
     }
 
-    Color GhostColor(float k) => Color.Lerp(cellColor, HintColor, hintGhostStrength * k);
+    Color GhostColor(float k) => Color.Lerp(CellBase, HintPathColor, hintGhostStrength * k);
 
     void Update()
     {
         UpdateHintTooltip();
         float k = HintPulseLevel;
-        if (hintedArrow != null) hintedArrow.color = Color.Lerp(arrowColor, UIPalette.Current.accent, 0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / hintPulseSeconds)); // its own colour, pulsing to the accent and back
+        if (hintedArrow != null) hintedArrow.color = Color.Lerp(arrowColor, UIPalette.Current.HintArrow, 0.5f + 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / hintPulseSeconds)); // the hint color when the hint tiles are full, its own color when they fade
         TurnJunctions();
         UpdateBorders(k);
         foreach (var (g, kind) in pulsing)
         {
             if (g == null) continue;
             if (kind == Pulse.Ghost) g.color = GhostColor(k);
-            else if (kind == Pulse.Frame) g.color = Color.Lerp(cellColor, HintColor, k);
-            else if (kind == Pulse.Junction) g.color = Color.Lerp(cellColor, HintColor, junctionGhostStrength * k); // the cycling junction ghost
+            else if (kind == Pulse.Frame) g.color = Color.Lerp(CellBase, HintColor, k);
+            else if (kind == Pulse.Junction) g.color = Color.Lerp(CellBase, HintPathColor, junctionGhostStrength * k); // the cycling junction ghost
             else { var c = g.color; c.a = k; g.color = c; }
         }
     }
@@ -148,6 +149,7 @@ public partial class BoardView
         hintsRoot.sizeDelta = objectsRoot.sizeDelta;
         hintsRoot.localScale = objectsRoot.localScale;
         hintsRoot.SetSiblingIndex(objectsRoot.GetSiblingIndex());
+        KeepDoorsOnTop(); // the doors stay above the hints
         var group = go.GetComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
@@ -248,11 +250,11 @@ public partial class BoardView
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.sizeDelta = Vector2.one * CellSize * share;
         rt.anchoredPosition = pos;
-        var text = Number(rt, number, CellSize * share * 0.7f);
+        Number(rt, number, CellSize * share * 0.7f);
         if (pulse)
         {
             pulsing.Add((back, Pulse.Fade));
-            pulsing.Add((text, Pulse.Fade));
+            // keep the hint number opaque while its purple badge pulses
         }
         return rt;
     }
@@ -260,7 +262,7 @@ public partial class BoardView
     // a white bold number filling box
     static TextMeshProUGUI Number(RectTransform box, int number, float size) => UIBuilder.BadgeLabel(box, number.ToString(), size);
 
-    // the colours of the objects delivered at a junction's number, in level order (none found: the Hint colour)
+    // the colors of the objects delivered at a junction's number, in level order (none found: the Hint color)
     List<Color> JunctionColors(List<(string objectName, int number)> badges, int number)
     {
         var res = new List<Color>();
@@ -269,11 +271,11 @@ public partial class BoardView
         return res;
     }
 
-    // a frame just inside a square's edge in the colours of the objects meeting there: many short pieces around the
-    // square, each coloured by its place along the edge (from the top middle, clockwise). still: one part per colour
-    // (two: right half, left half; four: a quarter each, meeting at the side middles). UpdateBorders colours them
+    // a frame just inside a square's edge in the colors of the objects meeting there: many short pieces around the
+    // square, each colored by its place along the edge (from the top middle, clockwise). still: one part per color
+    // (two: right half, left half; four: a quarter each, meeting at the side middles). UpdateBorders colors them
     [Header("Junction frames")]
-    [Tooltip("How strong the frame's colours are: from the square's colour (0) to the objects' own (1). The ghost uses Hint Ghost Strength the same way")]
+    [Tooltip("How strong the frame's colors are: from the square's color (0) to the objects' own (1). The ghost uses Hint Ghost Strength the same way")]
      [System.NonSerialized] public float junctionBorderStrength = 0.6f;
     [Tooltip("A junction whose objects are already delivered: its frame this much as strong (0 = gone, 1 = as before)")]
      [System.NonSerialized] public float junctionDoneStrength = 0.35f;
@@ -297,7 +299,7 @@ public partial class BoardView
         };
         foreach (var (from, dir, a, b, trim) in sides)
         {
-            // cut where the colour changes (each colour has an equal share of the walk)
+            // cut where the color changes (each color has an equal share of the walk)
             var cuts = new List<float> { a, b };
             for (int c = 1; c < n; c++) { float at = c * total / n; if (at > a && at < b) cuts.Add(at); }
             cuts.Sort();
@@ -318,7 +320,7 @@ public partial class BoardView
         return box;
     }
 
-    // each frame piece's colour now: its object's part of the frame, softened toward the square's colour and pulsing like
+    // each frame piece's color now: its object's part of the frame, softened toward the square's color and pulsing like
     // the ghosts
     void UpdateBorders(float k)
     {
@@ -328,7 +330,7 @@ public partial class BoardView
             var (g, t, colors, strength) = borderPieces[i];
             if (g == null) { borderPieces.RemoveAt(i); continue; }
             int n = colors.Count, idx = Mathf.Min(n - 1, (int)Mathf.Floor(t * n));
-            g.color = Color.Lerp(cellColor, colors[idx], junctionBorderStrength * strength * (strength < 1f ? 1f : k)); // a done junction's frame stays still
+            g.color = Color.Lerp(CellBase, colors[idx], junctionBorderStrength * strength * (strength < 1f ? 1f : k)); // a done junction's frame stays still
         }
     }
 
@@ -336,7 +338,7 @@ public partial class BoardView
     // all junctions together: "a junction goes here", without saying which (Update turns them)
     static readonly TileType[] JunctionTiles = { TileType.Cross, TileType.TeeNES, TileType.TeeESW, TileType.TeeSWN, TileType.TeeWNE, TileType.Bridge };
      [System.NonSerialized] public float junctionCycleSeconds = 1.5f;
-     [System.NonSerialized] public float junctionGhostStrength = 0.3f; // its colour, from the square's (0) to Hint (1)
+     [System.NonSerialized] public float junctionGhostStrength = 0.3f; // its color, from the square's (0) to Hint (1)
     readonly List<TileView> cycling = new List<TileView>();
     int cycleShown = -1;
 

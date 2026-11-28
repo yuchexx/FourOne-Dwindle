@@ -54,17 +54,27 @@ public partial class GameManager
     {
         if (PopupCanvas == null) return;
         menu.HideMenu(); // the end window goes: the last level's score with it
-        var colors = menu.levelSelect != null ? menu.levelSelect.SectionColors() : null; // the swatches as the cards' colours
+        var colors = menu.levelSelect != null ? menu.levelSelect.SectionColors() : null; // the swatches as the cards' colors
         var star = menu.levelSelect != null && menu.levelSelect.cardTemplate != null && menu.levelSelect.cardTemplate.stars.Length > 0 ? menu.levelSelect.cardTemplate.stars[0] : null; // drawn as the cards' stars
         FinaleScreen.Show(PopupCanvas, PopupFont, colors, () => { if (fromLevels && menu.levelsScreen != null) menu.levelsScreen.SetActive(false); ShowStartScreen(); }, "home", star, Confetti()); // Home: the title screen, from either way in
     }
 
-    // the confetti: the six bright group colours and the stars' gold and purple
+    // the confetti: the six bright group colors and the stars' gold and purple
     Color[] Confetti()
     {
         var list = new System.Collections.Generic.List<Color>();
         if (menu.levelSelect != null) list.AddRange(menu.levelSelect.groupColors);
         list.Add(UIPalette.Current.star); list.Add(UIPalette.Current.purpleStar);
+        if (UIPalette.LightVersion) // light color version: mostly purples, pinks and blues; yellow and green very light
+        {
+            list.Clear();
+            foreach (var (deg, lightness, chroma) in new[] {
+                (350f, 0.78f, 0.13f), (10f, 0.84f, 0.10f), (330f, 0.76f, 0.14f),   // pinks
+                (305f, 0.72f, 0.15f), (290f, 0.82f, 0.10f), (280f, 0.76f, 0.13f),  // purples and lilac
+                (262f, 0.72f, 0.14f), (245f, 0.82f, 0.10f), (230f, 0.86f, 0.08f),  // blues and sky
+                (100f, 0.95f, 0.06f), (150f, 0.94f, 0.05f) })                       // yellow and green, very light
+                list.Add(OkColor.Make(lightness, chroma, deg * Mathf.Deg2Rad));
+        }
         return list.ToArray();
     }
 

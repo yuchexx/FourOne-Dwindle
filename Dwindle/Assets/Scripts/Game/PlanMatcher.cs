@@ -96,6 +96,20 @@ public static class PlanMatcher
 {
     static Vector2Int G(LevelData l, Square s) => l.boards[s.board].origin + s.square;
 
+    // a free tile (movable: no object has gone through it) on a square no best plan uses counts as supply: the player
+    // can pick it up and put it where a plan needs it (e.g. Level 1's starting straight, off the road)
+    public static void FreeOffPlanTiles(LevelData l, PlayerState st, System.Func<Vector2Int, bool> movable)
+    {
+        if (l.solution == null) return;
+        var used = new HashSet<Vector2Int>(l.solution.families.SelectMany(f => f.squares).Select(a => G(l, a.at)));
+        foreach (var p in st.tiles.Keys.ToList())
+        {
+            if (used.Contains(p) || !movable(p)) continue;
+            st.supply[st.tiles[p]] = st.supply.GetValueOrDefault(st.tiles[p]) + 1;
+            st.tiles.Remove(p);
+        }
+    }
+
     public static bool Fits(LevelData l, int family, int order, PlayerState st)
     {
         if (!FitsSoFar(l, family, order, st)) return false;
@@ -459,7 +473,8 @@ public static class PlanMatcher
     public static List<PlanStep> FromStart(LevelData l, int family, int order, Dictionary<Vector2Int, TileType> prefer = null) =>
         NextSteps(l, family, order, new PlayerState { supply = LevelSupply(l) }, prefer);
 
-    static Dictionary<TileType, int> LevelSupply(LevelData l) => Tiles.All.ToDictionary(t => t, t => l.inventory.GetValueOrDefault(t));
+    // the level's supply, with its free starting tiles counted in (they can be moved anywhere, e.g. Level 1's straight)
+    static Dictionary<TileType, int> LevelSupply(LevelData l) => Tiles.All.ToDictionary(t => t, t => l.inventory.GetValueOrDefault(t) + l.startTiles.Count(s => s.tile == t));
 
     // the delivery each step belongs to, and the steps that deliver: a delivery happens on the first of its squares
     // that completes every member's road (for steps that don't say, like shown steps carried over to another plan)

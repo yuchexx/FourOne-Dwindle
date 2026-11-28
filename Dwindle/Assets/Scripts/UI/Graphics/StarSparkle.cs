@@ -16,6 +16,9 @@ public class StarSparkle : MonoBehaviour
     [Min(0f)] public float rest = 0.45f;                  // average pause before a speck flashes again, elsewhere
     [Min(0f)] public float speckRay = 0.14f;              // its rays each way, in star widths (for the biggest speck)
     [Min(0f)] public float speckStar = 0.05f;             // its star, in star widths (0: rays only)
+    [Header("Small stars (level cards, finale): the small glitter drawn bigger (glints stay)")]
+    [Min(1f)] public float smallBelow = 60f;            // stars narrower than this get bigger sparkles
+    [Min(1f)] public float smallGrow = 1.8f;            // its specks at most this many times bigger (the smaller the star, the more)
     [Header("Ray glints")]
     [Min(0.05f)] public float glintEvery = 0.85f;         // average time between glints over three stars
     [Min(0.1f)] public float glintSeconds = 0.8f;
@@ -42,18 +45,30 @@ public class StarSparkle : MonoBehaviour
     [System.NonSerialized] List<Bit> bits = new List<Bit>(), glints = new List<Bit>();
     [System.NonSerialized] List<Fleck> flecks = new List<Fleck>();
     [System.NonSerialized] float nextGlint, builtSide = -1;
+    [System.NonSerialized] Color builtColor; // the theme color the glitter was built in (a page hidden during a change catches up)
     [System.NonSerialized] StarGraphic shape;
 
     void OnEnable()
     {
         shape = GetComponent<StarGraphic>();
         if (fx != null) fx.gameObject.SetActive(true);
+        UIPalette.Changed += Recolor;
     }
 
     void OnDisable()
     {
         if (fx != null) fx.gameObject.SetActive(false);
+        UIPalette.Changed -= Recolor;
     }
+
+    // a new theme color: the star takes it (cards, end screen, ending, guides, Rules) and its glitter is built again in it
+    void Recolor()
+    {
+        var g = GetComponent<Graphic>();
+        if (g != null) { var c = UIPalette.Current.purpleStar; c.a = g.color.a; g.color = c; }
+        builtSide = -1;
+    }
+
 
     float Side { get { var r = ((RectTransform)transform).rect; return Mathf.Min(r.width, r.height); } }
 
@@ -150,9 +165,11 @@ public class StarSparkle : MonoBehaviour
     {
         float side = Side;
         if (side < 4f) return;
+        if (builtColor != UIPalette.Current.purpleStar) { Recolor(); builtColor = UIPalette.Current.purpleStar; }
         if (fx == null || Mathf.Abs(side - builtSide) > 6f) Build(side);
         float now = Time.unscaledTime;
         bool big = side >= 50f;
+        float grow = Mathf.Clamp(smallBelow / side, 1f, smallGrow); // small stars: bigger sparkles
 
         foreach (var f in flecks)
         {
@@ -176,7 +193,7 @@ public class StarSparkle : MonoBehaviour
                 b.root.gameObject.SetActive(true);
             }
             float k = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI);
-            Draw(b, side * speckRay * b.size * (0.5f + 0.5f * k), Mathf.Max(0.6f, side * 0.01f), side * speckStar * b.size * k, k);
+            Draw(b, grow * side * speckRay * b.size * (0.5f + 0.5f * k), grow * Mathf.Max(0.6f, side * 0.01f), grow * side * speckStar * b.size * k, k);
         }
 
         if (glintRay > 0f || glintStar > 0f)
