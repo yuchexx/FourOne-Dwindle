@@ -60,9 +60,10 @@ public class SettingsView : MonoBehaviour
         undoAnimationToggle.onValueChanged.AddListener(on => game.AnimateUndo = on);
         if (undoByStepToggle != null) undoByStepToggle.onValueChanged.AddListener(on => game.UndoByStep = on);
         if (showBreaksToggle != null) showBreaksToggle.onValueChanged.AddListener(on => game.ShowBreaks = on);
-        if (musicSlider != null) musicSlider.onValueChanged.AddListener(v => Session.musicVolume = v / SliderScale);
-        if (effectsSlider != null) effectsSlider.onValueChanged.AddListener(v => Session.effectsVolume = v / SliderScale);
         FlatSlider(musicSlider); FlatSlider(effectsSlider); // the look of the switches: flat track, white rectangle knob
+        // listened to only after that: changing a slider's range fires its change event, which would save its leftover scene value as the volume
+        if (musicSlider != null) { musicSlider.SetValueWithoutNotify(Session.musicVolume * SliderScale); musicSlider.onValueChanged.AddListener(v => Session.musicVolume = v / SliderScale); }
+        if (effectsSlider != null) { effectsSlider.SetValueWithoutNotify(Session.effectsVolume * SliderScale); effectsSlider.onValueChanged.AddListener(v => Session.effectsVolume = v / SliderScale); }
         if (!Session.DevTools) HideRow(unlockAllToggle.transform); // Unlock all: the editor only
         unlockAllToggle.onValueChanged.AddListener(on =>
         {

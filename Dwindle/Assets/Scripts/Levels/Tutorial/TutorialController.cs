@@ -122,6 +122,33 @@ public class TutorialController : MonoBehaviour
         CancelEnd();
     }
 
+    // a guide of the level going on: steps on screen (or waiting their turn), a coach still teaching, or level-end steps
+    // showing (the level title's Skip tutorial shows meanwhile)
+    public bool GuideGoing => running != null || (coach != null && !coachTaught) || endPlaying != null;
+
+    // Settings > Tutorials turned off mid-level: the guide ends now, and no coach or level-end steps wait in other levels
+    public void TurnOff(GameManager g, int levelIndex) { EndGuide(g, levelIndex); parked.Clear(); endOwed.Clear(); }
+
+    // the level title's Skip tutorial: this level's guide ends now and counts as done (saved: no starting over)
+    public void Skip(GameManager g, int levelIndex) { EndGuide(g, levelIndex); Session.MarkGuideDone(levelIndex); if (g != null) g.EarnTutorialButton(); } // its Tutorial button can bring it back
+
+    // the guide on screen ends now and counts as seen, its coach and level-end steps too, and whatever it held is let go
+    void EndGuide(GameManager g, int levelIndex)
+    {
+        if (overlay != null) overlay.HideError();
+        StopAllCoroutines(); // the running steps and any waiting their turn (e.g. a hint guide)
+        DropDoIt();
+        running = null;
+        game = null;
+        if (coach != null) EndCoach();
+        parked.Remove(levelIndex);
+        endOwed.Remove(levelIndex);
+        CancelEnd();
+        finished.Add(levelIndex);
+        if (overlay != null) overlay.Hide();
+        if (g != null) g.ReleaseGuideHolds();
+    }
+
     // leaving the level (or loading it again): the tutorial goes away and counts as not finished; a coach pauses, and
     // so does the level-end steps' wait (TryStart picks it up again on the level's next load)
     public void Stop()

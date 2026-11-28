@@ -115,6 +115,80 @@ public partial class GameManager
         return true;
     }
 
+    // the Skip button: the Tutorial button's look with "Skip" (as narrow as its word, with the same side room), right of the
+    // Tutorial button (or of the title when that isn't there), only while a guide of the level is going on. on its own
+    // canvas above the guide's dim, so it can be clicked during a guide
+    Image skipButton;
+    TextMeshProUGUI skipLabel;
+    bool MakeSkipButton()
+    {
+        if (tutorial == null || hud == null || hud.levelTitleText == null) return false;
+        var style = tutorial.style;
+        var holder = new GameObject("SkipTutorial", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+        var hrt = (RectTransform)holder.transform;
+        hrt.SetParent(hud.levelTitleText.transform.parent, false);
+        hrt.anchorMin = hrt.anchorMax = new Vector2(0.5f, 0.5f);
+        hrt.pivot = new Vector2(0f, 0.5f); // placed by its left edge
+        var canvas = holder.GetComponent<Canvas>();
+        canvas.overrideSorting = true;
+        canvas.sortingOrder = 460; // above the guide's dim (and the hint tooltip's 450)
+
+        var go = new GameObject("SkipButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(hrt, false);
+        UIBuilder.Fill(rt);
+        skipButton = go.GetComponent<Image>();
+        skipButton.color = UIPalette.Current.tutorial;
+        var button = go.GetComponent<Button>();
+        button.targetGraphic = skipButton;
+        button.onClick.AddListener(() => { if (tutorial != null) tutorial.Skip(this, levelIndex); });
+
+        skipLabel = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        skipLabel.rectTransform.SetParent(rt, false);
+        UIBuilder.Fill(skipLabel.rectTransform);
+        skipLabel.fontSize = style.fontSize * 0.85f; // as the Tutorial button's
+        skipLabel.fontStyle = FontStyles.Bold;
+        skipLabel.alignment = TextAlignmentOptions.Center;
+        skipLabel.color = TutorialOverlay.NextTextColor;
+        skipLabel.raycastTarget = false;
+        if (tutorialButton != null && tutorialButton.GetComponentInChildren<TextMeshProUGUI>() is TextMeshProUGUI t) skipLabel.font = t.font;
+
+        // the Tutorial button's side room around its word, around "Skip"
+        skipLabel.text = "Tutorial";
+        float room = style.buttonSize.x - skipLabel.GetPreferredValues("Tutorial").x;
+        skipLabel.text = "Skip";
+        hrt.sizeDelta = new Vector2(skipLabel.GetPreferredValues("Skip").x + Mathf.Max(0f, room), style.buttonSize.y);
+        holder.SetActive(false);
+        return true;
+    }
+
+    // each frame: shown while a guide of the level goes on (not while a menu it steps aside for is open), its colors in
+    // the current theme, TutorialButtonGap right of the Tutorial button or the title's text
+    void PlaceSkipButton()
+    {
+        bool show = tutorial != null && level != null && tutorial.GuideGoing && !(TutorialOverlay.HideWhile?.Invoke() ?? false);
+        if (show && skipButton == null && !MakeSkipButton()) return;
+        if (skipButton == null) return;
+        var hrt = (RectTransform)skipButton.transform.parent;
+        if (hrt.gameObject.activeSelf != show) hrt.gameObject.SetActive(show);
+        if (!show) return;
+        skipButton.color = UIPalette.Current.tutorial;
+        skipLabel.color = TutorialOverlay.NextTextColor;
+        Vector3 at;
+        if (tutorialButton != null && tutorialButton.gameObject.activeSelf)
+        {
+            var brt = (RectTransform)tutorialButton.transform;
+            at = hrt.parent.InverseTransformPoint(brt.TransformPoint(new Vector3(brt.rect.xMax, brt.rect.center.y, 0)));
+        }
+        else
+        {
+            var trt = hud.levelTitleText.rectTransform;
+            float end = hud.levelTitleText.textBounds.size.x > 0 ? hud.levelTitleText.textBounds.max.x : trt.rect.xMax;
+            at = hrt.parent.InverseTransformPoint(trt.TransformPoint(new Vector3(end, trt.rect.center.y, 0)));
+        }
+        hrt.localPosition = new Vector3(at.x + TutorialButtonGap, at.y, 0);
+    }
+
     // levels with a tutorial that have earned their button (with tutorials off in Settings it shows without this, see
     // TutorialButtonFor): once one's end window has come up (after its level-end steps, if any), it has been restarted
     // (the Restart button, not a coach's reset), or its tutorial, only one opening step, has been closed (TutorialController) this
@@ -203,6 +277,19 @@ public partial class GameManager
     bool stuckPaused;
     public void PauseStuckNotice(bool paused) => stuckPaused = paused;
 
+    // Settings > Tutorials off mid-guide (TutorialController.TurnOff): everything a guide can hold goes
+    public void ReleaseGuideHolds()
+    {
+        removalHeld = false; // held deliveries go on
+        stuckPaused = false;
+        if (earnedFlashHeld) FlashEarnedPlus(0f); // a held + flash plays now
+        PauseControls(false);
+        PauseHint(false);
+        foreach (var d in DoorLabels()) HighlightDoor(d, false);
+        var hb = FindAnyObjectByType<HintButton>(); if (hb != null) hb.HoldOpen(false); // a hint guide's held-open drop-down
+        HoldLevelEnd(false); // a level end it held back is checked now
+    }
+
     // levels whose guide ran to its very end this launch (a restart before that plays it again from the start)
     public void MarkGuideDone() => Session.MarkGuideDone(levelIndex); // saved
     // for the hint guide: a placement's square in the board's own grid (GameAction gives the board and its local square)
@@ -238,14 +325,15 @@ public partial class GameManager
     void StartGuide(int index)
     {
         var lg = Levels.All[index];
-        if (openedFromMenu && tutorial != null && !string.IsNullOrEmpty(lg.tutorial) && Session.PopupSeen(index) && !Session.GuideDone(index))
-        { tutorial.Forget(index); forcePopup = true; } // left part-way before: the guide starts over, pop-up first
+        if (Session.showTutorials && openedFromMenu && tutorial != null && !string.IsNullOrEmpty(lg.tutorial) && Session.PopupSeen(index) && !Session.GuideDone(index))
+        { tutorial.Forget(index); forcePopup = true; } // left part-way before: the guide starts over, pop-up first (not with tutorials off)
         TutorialOverlay.HideWhile = () => menu != null && ((menu.leaveDialog != null && menu.leaveDialog.panel.activeInHierarchy) || (menu.rulesPopup != null && menu.rulesPopup.activeInHierarchy) || (menu.endWindow != null && menu.endWindow.panel.activeInHierarchy && !endWindowHeld)
             || (menu.settings != null && menu.settings.panel != null && menu.settings.panel.activeInHierarchy && !TutorialOverlay.StepPointsInto(menu.settings.panel.transform))); // Settings opened by the player: above the guide (a step about Settings stays on it)
         TutorialOverlay.ColorNames = ColorNames; // the guides name objects by the colors they show now
         var l = Levels.All[index];
-        bool run = Session.showTutorials || forcePopup;
-        bool popup = !string.IsNullOrEmpty(l.popup) && (forcePopup || !Session.PopupSeen(index)); // a pop-up shows the first time whatever the Tutorials switch says
+        bool forced = forcePopup; // the Tutorial button: runs even with tutorials off
+        bool run = Session.showTutorials || forced;
+        bool popup = !string.IsNullOrEmpty(l.popup) && (forced || (Session.showTutorials && !Session.PopupSeen(index))); // the first time, with tutorials on (or the Tutorial button); off: it waits, unseen, for later
         forcePopup = false;
         if (popup && PopupCanvas == null) Debug.LogWarning($"{l.title}: no Canvas found for its \"{l.popup}\" pop-up (set TutorialController's Canvas).");
         if (popup && PopupCanvas != null)
@@ -254,7 +342,7 @@ public partial class GameManager
             {
                 Session.MarkPopupSeen(index);
                 if (levelIndex != index) return; // left meanwhile
-                if (run && tutorial != null) tutorial.TryStart(index, this);
+                if ((forced || Session.showTutorials) && tutorial != null) tutorial.TryStart(index, this); // the setting as it is now (it may have changed while the pop-up was up)
                 if (string.IsNullOrEmpty(l.tutorial) && string.IsNullOrEmpty(l.think)) EarnTutorialButton(); // only a pop-up: the button can bring it back
             });
             return;
@@ -274,7 +362,7 @@ public partial class GameManager
         PlaceTutorialButton();
     }
 
-    void LateUpdate() { PlaceTutorialButton(); PlayHintSound(); }
+    void LateUpdate() { PlaceTutorialButton(); PlaceSkipButton(); PlayHintSound(); }
 
     // each frame, as the title's text (and so its width) changes with the level: its left edge Tutorial Button Gap
     // right of where the text ends, level with the title's middle

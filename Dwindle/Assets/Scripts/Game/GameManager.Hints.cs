@@ -88,7 +88,7 @@ public partial class GameManager
         Report(new GameAction { kind = GameActionKind.Hint, hintStage = hints.Stage, answerStep = hints.Revealed }); // for analytics
         HintsChanged?.Invoke();
         RefreshHintedArrow();
-        if (!Session.HintGuideSeen(hints.Stage)) StartCoroutine(HintGuideSoon(hints.Stage)); // the first time a stage opens: its guide
+        if (Session.showTutorials && !Session.HintGuideSeen(hints.Stage)) StartCoroutine(HintGuideSoon(hints.Stage)); // the first time a stage opens: its guide (tutorials on; the Hint guide button works either way)
     }
 
     // stage 1 has no meeting square to show (e.g. Level 2): Hint goes straight to the answer
@@ -324,11 +324,11 @@ public partial class GameManager
     public bool UndoByStep { get => Session.undoByStep; set => Session.undoByStep = value; }
     public bool ShowBreaks { get => Session.showBreaks; set { Session.showBreaks = value; if (!value) board.ClearBreakMarks(); } }
     public bool UnlockAll { get => Session.unlockAll; set => Session.unlockAll = value; }
-    // the tutorials from the next level start; for the tutorial: its button by the title changes right away
+    // off: the guide on screen ends now (TurnOff); on: tutorials run from the next level start. the Tutorial button changes right away
     public bool ShowTutorials
     {
         get => Session.showTutorials;
-        set { Session.showTutorials = value; RefreshTutorialButton(); }
+        set { Session.showTutorials = value; if (!value && tutorial != null) tutorial.TurnOff(this, levelIndex); RefreshTutorialButton(); }
     }
     public bool ShowHintTips { get => Session.showHintTips; set => Session.showHintTips = value; }
     public bool CompactSupply

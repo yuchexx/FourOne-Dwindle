@@ -498,7 +498,7 @@ public partial class GameManager : MonoBehaviour
         Report(new GameAction { kind = GameActionKind.Restart, score = Score, tilesUsed = history.TilesUsed, delivered = Delivered });
         ReportLevel();
         EarnTutorialButton(); // for the tutorial: a restart shows the level's Tutorial button from now on
-        if (tutorial != null && level != null && !string.IsNullOrEmpty(level.tutorial) && !Session.GuideDone(levelIndex)) { tutorial.Forget(levelIndex); forcePopup = true; } // its guide not seen to the end: it starts over, pop-up first
+        if (Session.showTutorials && tutorial != null && level != null && !string.IsNullOrEmpty(level.tutorial) && !Session.GuideDone(levelIndex)) { tutorial.Forget(levelIndex); forcePopup = true; } // its guide not seen to the end: it starts over, pop-up first
         LoadLevel(levelIndex);
     }
     public void NextLevel()
