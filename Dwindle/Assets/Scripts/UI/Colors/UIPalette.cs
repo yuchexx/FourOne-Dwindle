@@ -106,8 +106,8 @@ public class UIPalette : ScriptableObject
     public static bool HighContrast => Application.isPlaying && contrast;
     // dark mode: the page, panels and buttons can take their color from the picked theme colors (theme backgrounds
     // below); High contrast mixes its near-blacks toward the theme; light mode keeps its own
-    public Color background => LightMode ? Spread(Layered(Hex("#F2F3F7"), TealDarker(lightPage, 0.05f))) : HighContrast ? Themed(Color.black, highContrastTint.x) : Layered(baseBackground, page);
-    public Color panel => LightMode ? Spread(Layered(Color.white, TealDarker(lightDock))) : HighContrast ? Themed(Hex("#111318"), highContrastTint.y) : Layered(basePanel, panels);
+    public Color background => LightMode ? Spread(Layered(Hex("#F2F3F7"), lightPage)) : HighContrast ? Themed(Color.black, highContrastTint.x) : Layered(baseBackground, page);
+    public Color panel => LightMode ? Spread(Layered(Color.white, lightDock)) : HighContrast ? Themed(Hex("#111318"), highContrastTint.y) : Layered(basePanel, panels);
     public Color button => LightMode ? Layered(Hex("#DFE2EB"), Light(0.85f, 0.065f, 0f)) : HighContrast ? Themed(Hex("#252A34"), highContrastTint.z) : Layered(baseButton, buttons);
     static bool HasTheme => Application.isPlaying && chosenThemeColor.HasValue;
     static Color DerivedTheme => chosenThemeColor.Value; // the theme color the shades are made from (a theme can turn its shades here if needed)
@@ -177,8 +177,6 @@ public class UIPalette : ScriptableObject
     // Dark: the home screen's Start, the contrast color a step deeper and stronger so its white label shows
     Color DarkStart { get { var (l, ch, hue) = OkColor.Lch(contrastColor); float deg = Mathf.Repeat(hue * Mathf.Rad2Deg, 360f); bool yellow = deg > 85f && deg < 130f; // a deep yellow goes olive: lean it gold, darken it less
         return OkColor.Make(l - (yellow ? 0.12f : 0.18f), ch * 1.5f, hue - (yellow ? 22f * Mathf.Deg2Rad : 0f)); } }
-    // Teal, light color version: a step darker (its light board, dock and level cards are hard to see)
-    static Color TealDarker(Color c, float step = 0.10f) { if (!(LightVersion && Session.themeColor == Session.ThemeColor.Teal)) return c; var (l, ch, h) = OkColor.Lch(c); return OkColor.Make(l - step, ch * 1.15f, h, c.a); }
 
     // ---- Dark mode: each surface's color for the Purple theme; other themes keep its saturation and brightness and its
     // hue's distance from the theme color (theme backgrounds) ----
@@ -187,12 +185,12 @@ public class UIPalette : ScriptableObject
     [System.NonSerialized] public Color panels = Hex("#373862");       // panels, the dock, notes, the stuck notice
     [System.NonSerialized] public Color buttons = Hex("#9194BF");      // buttons and unselected tabs
     [System.NonSerialized] public Color boardDark = Hex("#2A2B52");       // the board's frame (and the pop-ups' boards)
-    public Color board => LightMode ? TealDarker(Light(0.89f, 0.05f, -10f)) : Strong(boardDark, "#1E2036");
+    public Color board => LightMode ? Light(0.89f, 0.05f, -10f) : Strong(boardDark, "#1E2036");
     [System.NonSerialized] public Color squaresDark = Hex("#DCDEF5");      // the board's squares and the dock tiles' backs
     public Color squares => LightMode ? Light(0.985f, 0.025f, 18f) : Strong(squaresDark, "#EEF0FF");
     // the road on every tile (board, dock, pop-ups) in each mode, picked for Purple
     [System.NonSerialized] public Color lightPaths = Hex("#8590D3"), tilePathsDark = Hex("#484A6D"), tilePathsDarkContrast = Hex("#313351");
-    public Color tilePaths => LightMode ? Spread(TealDarker(lightPaths)) : HighContrast ? tilePathsDarkContrast : tilePathsDark;
+    public Color tilePaths => LightMode ? Spread(lightPaths) : HighContrast ? tilePathsDarkContrast : tilePathsDark;
     [System.NonSerialized] public Color lockedSquaresDark = Hex("#B8BADB");
     public Color lockedSquares => LightMode ? Light(0.93f, 0.035f, -6f) : Strong(lockedSquaresDark, "#B4B7DA");
     [System.NonSerialized] public Color obstaclesDark = Hex("#18192F");
@@ -214,17 +212,15 @@ public class UIPalette : ScriptableObject
 
     // `dark` with this much of the theme color mixed in (backgrounds off or no theme: as it is)
     public static Color Themed(Color dark, float amount) => ThemeBackgrounds ? Color.Lerp(dark, DerivedTheme, amount) : dark;
-    // a surface picked for Purple, in the current theme: the same saturation and brightness, its hue as far from the
-    // theme color as it is from Purple's (backgrounds off or no theme: fallback)
-    public static Color Layered(Color fallback, Color forPurple) => ThemeBackgrounds ? Turned(forPurple) : fallback;
-    // a color made for Purple, turned with the theme (its hue stays as far from the theme as from Purple); no theme: as it is
+    // a surface picked for Purple, in the current theme (backgrounds off or no theme: fallback). Dark: turned by perceived
+    // hue; light color version: moved with the theme family, like its other colors
+    public static Color Layered(Color fallback, Color forPurple) => !ThemeBackgrounds ? fallback : LightVersion ? Current.FamilyCore(forPurple, 0) : Turned(forPurple);
+    // a color made for Purple, its perceived hue turned as far as the theme is from Purple (perceived lightness and strength kept)
     public static Color Turned(Color forPurple)
     {
         if (!HasTheme) return forPurple;
-        Color.RGBToHSV(forPurple, out float h, out float s, out float v);
-        Color.RGBToHSV(Current.defaultAccent, out float purple, out _, out _);
-        Color.RGBToHSV(DerivedTheme, out float theme, out _, out _);
-        return Color.HSVToRGB(Mathf.Repeat(h - purple + theme, 1f), s, v);
+        var (l, c, h) = OkColor.Lch(forPurple);
+        return OkColor.Make(l, c, h + OkColor.Hue(DerivedTheme) - OkColor.Hue(Current.defaultAccent), forPurple.a);
     }
     // the tiles' road color; a used-up dock tile's back and road
     public static Color ThemedTile(Color tile) => Layered(tile, Current.tilePaths);
@@ -269,7 +265,9 @@ public class UIPalette : ScriptableObject
     };
     // a color made for Purple, moved with its family (0 theme, 1 titles, 2 contrast; -1: the nearest by hue) from
     // Purple's main color to this theme's: the hue turned as far, lightness and strength scaled as much
-    Color FamilyMove(Color c, int family)
+    Color FamilyMove(Color c, int family) => Spread(FamilyCore(c, family, Vivid));
+    // the move alone (no High contrast spread): the surfaces use it, as their colors are spread where they're made
+    Color FamilyCore(Color c, int family, float vivid = 1f)
     {
         var from = PurpleTrio(); var to = Trio();
         var (lightness, chroma, hue) = OkColor.Lch(c);
@@ -281,7 +279,7 @@ public class UIPalette : ScriptableObject
         var (la, ca, ha) = OkColor.Lch(from[family]); var (lb, cb, hb) = OkColor.Lch(to[family]);
         lightness = Mathf.Clamp01(lightness * (la > 0.001f ? lb / la : 1f));
         chroma *= ca > 0.001f ? cb / ca : 1f;
-        return Spread(OkColor.Make(lightness, chroma * Vivid, hue + hb - ha, c.a));
+        return OkColor.Make(lightness, chroma * vivid, hue + hb - ha, c.a);
     }
     public Color lightGuideButton => LightTurn(lightGuideButtons); // light color version: the guide's Next and Back buttons
     // light color version: a light color of the theme hue, turned with the theme (e.g. the Levels page cards)
