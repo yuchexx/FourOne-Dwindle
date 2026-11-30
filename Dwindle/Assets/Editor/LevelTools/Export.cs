@@ -1,4 +1,4 @@
-using System.IO; using System.Linq;
+using System.Linq;
 
 // the end window's two tips (finishHint at 0 or 1 star, bestPlanHint at 2; sentences in Tips.cs) and tile names, for the Level Maker
 static class Export
@@ -40,12 +40,13 @@ static class Export
             : togetherToFinish ? Tips.TogetherToFinish
             : null;
 
+        bool detourForScore = p.detour && !detourToFinish && ForTarget(Tricks.Detour);
         string best =
-            pairsForScore ? Tips.Pairs
-            : p.detour && !detourToFinish && ForTarget(Tricks.Detour) ? Tips.DetourForScore
+            pairsForScore ? (detourForScore ? Tips.PairsAndDetour : Tips.Pairs)
+            : detourForScore ? Tips.DetourForScore
             : two && !aheadToFinish && ForTarget(Tricks.DoubleBuildAhead) ? Tips.TwoRoutes
             : p.buildsAhead && !aheadToFinish && ForTarget(Tricks.BuildAhead) ? Tips.OneRoute
-            : p.earnedCrossUsed && !earnedToFinish && ForTarget(Tricks.EarnedPlus) ? Tips.EarnedPlus
+            : p.earnedCrossUsed && !earnedToFinish && ForTarget(Tricks.EarnedPlus) ? Tips.MorePairsForPlus
             : together && !togetherToFinish && ForTarget(Tricks.Together) ? Tips.TogetherForScore
             : finish != null ? Tips.FewerTiles
             : together || p.buildsAhead || p.detour || bridge || p.earnedCrossUsed ? Tips.FewerTiles

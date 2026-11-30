@@ -160,10 +160,15 @@ public class FinaleScreen : MonoBehaviour
         }
     }
 
+    public bool stayOnClose; // Home: stays up for the wall to build over it; the caller removes it
+    bool closed;
+
     void Close()
     {
+        if (closed) return;
+        closed = true;
         var done = onClose;
-        Destroy(gameObject);
+        if (!stayOnClose) Destroy(gameObject);
         done?.Invoke();
     }
 

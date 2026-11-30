@@ -21,8 +21,7 @@ public class HudView : MonoBehaviour
     public float minSlotWidth = 70f; // slots shrink down to this when a level hands out many tile types
     [Tooltip("The panel the slots sit in")]
     public RectTransform supplyDock;
-    [Tooltip("On: the code sizes the dock to fit the slots, up to Dock Max Width. Off: the dock keeps the size you set, and the slots fit inside it")]
-    public bool fitDockToTiles = true;
+    [Tooltip("The dock is sized to fit the slots, up to this wide")]
     public float dockMaxWidth = 1060f;
     [Tooltip("Space between the dock's edges and the slots: X left and right, Y top and bottom")]
     public Vector2 dockPadding = new Vector2(10f, 10f);
@@ -57,9 +56,6 @@ public class HudView : MonoBehaviour
     public TMP_Text scoreText;        // "Score 420", then "/ 550" under it; hovering it shows the history
     [Tooltip("The target line's size, as a share of the score's")]
     [Range(0.2f, 1f)] public float targetSize = 0.6f;
-    [Tooltip("On: the target takes the palette's accent. Off: Target Color")]
-    public bool targetAccent = true;
-    public Color targetColor = new Color32(0x7C, 0x83, 0xF7, 0xFF);
     public TMP_Text supplyLeftText;   // "6 Left"
     public TMP_Text supplyUsedText;   // "Used 3"
     [Tooltip("Optional: the stage 1 hint's box in the supply dock; Used and Left move out of its way")]
@@ -202,7 +198,7 @@ public class HudView : MonoBehaviour
             slotsRoot.anchorMin = Vector2.zero; slotsRoot.anchorMax = Vector2.one;
             slotsRoot.offsetMin = dockPadding; slotsRoot.offsetMax = -dockPadding;
         }
-        if (supplyDock != null && fitDockToTiles)
+        if (supplyDock != null)
             supplyDock.sizeDelta = new Vector2(RowWidth(list, slotWidth) + 2 * dockPadding.x, slotHeight + 2 * dockPadding.y);
     }
 
@@ -293,7 +289,7 @@ public class HudView : MonoBehaviour
     {
         float width = ((RectTransform)slotPrefab.transform).sizeDelta.x;
         float room = supplyDock == null ? slotsRoot.rect.width
-            : (fitDockToTiles ? dockMaxWidth : supplyDock.rect.width) - 2 * dockPadding.x;
+            : dockMaxWidth - 2 * dockPadding.x;
         float available = room - RowWidth(types, 0f);
         if (types.Count == 0 || available <= 0) return width;
         return Mathf.Clamp(available / types.Count, minSlotWidth, width);
@@ -424,7 +420,7 @@ public class HudView : MonoBehaviour
         if (levelTitleText != null) levelTitleText.text = level.title;
         if (scoreText != null)
             scoreText.text = level.targetScore <= 0 ? $"Score {score}" // no target (Level 1): no "/ 0"
-                : $"Score {score}\n<size={targetSize * 100f:0}%><color=#{ColorUtility.ToHtmlStringRGB(targetAccent ? UIPalette.Current.accent : targetColor)}>/ {level.targetScore}</color></size>";
+                : $"Score {score}\n<size={targetSize * 100f:0}%><color=#{ColorUtility.ToHtmlStringRGB(UIPalette.Current.accent)}>/ {level.targetScore}</color></size>";
         if (supplyLeftText != null)
             supplyLeftText.text = $"{tilesLeft} Left";
         if (supplyUsedText != null) supplyUsedText.text = $"Used {tilesUsed}";

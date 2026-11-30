@@ -60,12 +60,14 @@ public partial class GameManager
     // while held, delivering together doesn't flash the + slot (the earned flash) right away: the tutorial plays it
     // later with FlashEarnedPlus, once a step frames the slot. LoadLevel lets go
     bool earnedFlashHeld;
+    bool earnedFlashOwed; // a + was earned while held: the flash still has to play
     public void HoldEarnedFlash(bool hold) => earnedFlashHeld = hold;
 
     // the earned flash on the + slot, `delay` seconds from now; it lets go of the hold too
     public void FlashEarnedPlus(float delay)
     {
         earnedFlashHeld = false;
+        earnedFlashOwed = false;
         StartCoroutine(FlashEarnedLater(delay));
     }
 
@@ -81,7 +83,8 @@ public partial class GameManager
     // (the Style's Button Size, the palette's Tutorial yellow, a dark bold label at Next's size), so it reads as the
     // tutorial's. its click plays the tutorial again (ReplayTutorial)
     Button tutorialButton;
-    const float TutorialButtonGap = 16f; // from the end of the title's text
+    const float TitleButtonGap = 24f; // the first button (Tutorial, or Skip without it) from the end of the title's text: a little past the guide's box around the title
+    const float ButtonGap = 16f;      // Skip from the Tutorial button
 
     bool MakeTutorialButton()
     {
@@ -163,7 +166,7 @@ public partial class GameManager
     }
 
     // each frame: shown while a guide of the level goes on (not while a menu it steps aside for is open), its colors in
-    // the current theme, TutorialButtonGap right of the Tutorial button or the title's text
+    // the current theme, Button Gap right of the Tutorial button, or Title Button Gap right of the title's text
     void PlaceSkipButton()
     {
         bool show = tutorial != null && level != null && tutorial.GuideGoing && !(TutorialOverlay.HideWhile?.Invoke() ?? false);
@@ -174,7 +177,7 @@ public partial class GameManager
         if (!show) return;
         skipButton.color = UIPalette.Current.tutorial;
         skipLabel.color = TutorialOverlay.NextTextColor;
-        Vector3 at;
+        Vector3 at; float gap = ButtonGap;
         if (tutorialButton != null && tutorialButton.gameObject.activeSelf)
         {
             var brt = (RectTransform)tutorialButton.transform;
@@ -185,8 +188,9 @@ public partial class GameManager
             var trt = hud.levelTitleText.rectTransform;
             float end = hud.levelTitleText.textBounds.size.x > 0 ? hud.levelTitleText.textBounds.max.x : trt.rect.xMax;
             at = hrt.parent.InverseTransformPoint(trt.TransformPoint(new Vector3(end, trt.rect.center.y, 0)));
+            gap = TitleButtonGap;
         }
-        hrt.localPosition = new Vector3(at.x + TutorialButtonGap, at.y, 0);
+        hrt.localPosition = new Vector3(at.x + gap, at.y, 0);
     }
 
     // levels with a tutorial that have earned their button (with tutorials off in Settings it shows without this, see
@@ -282,7 +286,8 @@ public partial class GameManager
     {
         removalHeld = false; // held deliveries go on
         stuckPaused = false;
-        if (earnedFlashHeld) FlashEarnedPlus(0f); // a held + flash plays now
+        if (earnedFlashHeld && earnedFlashOwed) FlashEarnedPlus(0f); // a held + flash plays now, if a + was earned (Skip before any: no flash)
+        earnedFlashHeld = earnedFlashOwed = false;
         PauseControls(false);
         PauseHint(false);
         foreach (var d in DoorLabels()) HighlightDoor(d, false);
@@ -338,13 +343,15 @@ public partial class GameManager
         if (popup && PopupCanvas == null) Debug.LogWarning($"{l.title}: no Canvas found for its \"{l.popup}\" pop-up (set TutorialController's Canvas).");
         if (popup && PopupCanvas != null)
         {
-            LevelPopup.Show(PopupCanvas, l.popup, PopupFont, board, () =>
+            void LevelsPopup() => LevelPopup.Show(PopupCanvas, l.popup, PopupFont, board, () =>
             {
                 Session.MarkPopupSeen(index);
                 if (levelIndex != index) return; // left meanwhile
                 if ((forced || Session.showTutorials) && tutorial != null) tutorial.TryStart(index, this); // the setting as it is now (it may have changed while the pop-up was up)
                 if (string.IsNullOrEmpty(l.tutorial) && string.IsNullOrEmpty(l.think)) EarnTutorialButton(); // only a pop-up: the button can bring it back
             });
+            if (l.popup == "tiles") LevelPopup.Show(PopupCanvas, "welcome", PopupFont, board, () => { if (levelIndex == index) LevelsPopup(); }); // the welcome first, before the very first pop-up
+            else LevelsPopup();
             return;
         }
         if (run && tutorial != null) tutorial.TryStart(index, this);
@@ -364,7 +371,7 @@ public partial class GameManager
 
     void LateUpdate() { PlaceTutorialButton(); PlaceSkipButton(); PlayHintSound(); }
 
-    // each frame, as the title's text (and so its width) changes with the level: its left edge Tutorial Button Gap
+    // each frame, as the title's text (and so its width) changes with the level: its left edge Title Button Gap
     // right of where the text ends, level with the title's middle
     void PlaceTutorialButton()
     {
@@ -375,7 +382,7 @@ public partial class GameManager
         float end = title.textBounds.size.x > 0 ? title.textBounds.max.x : trt.rect.xMax; // no text yet: the title's box
         var at = brt.parent.InverseTransformPoint(trt.TransformPoint(new Vector3(end, trt.rect.center.y, 0)));
         var size = brt.rect.size;
-        brt.localPosition = new Vector3(at.x + TutorialButtonGap + brt.pivot.x * size.x, at.y + (brt.pivot.y - 0.5f) * size.y, 0);
+        brt.localPosition = new Vector3(at.x + TitleButtonGap + brt.pivot.x * size.x, at.y + (brt.pivot.y - 0.5f) * size.y, 0);
     }
 
     // the Tutorial button: the level from the start again, its tutorial from its first step and its coach from the

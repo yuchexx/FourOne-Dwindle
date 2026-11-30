@@ -251,8 +251,10 @@ public partial class GameManager
             int bonus = comboPointsPerObject * deliveredNow.Count;
             comboPoints += bonus;
             inventory[TileType.Cross]++;
+            if (level.noPlus && Session.compactSupply && inventory[TileType.Cross] == 1) hud.BuildSlots(SupplyTypes(), SelectTile, SupplyDragStart, e => board.MoveDrag(e), SupplyDragEnd); // a + where none was expected: its slot comes in
 
             if (!earnedFlashHeld) hud.FlashSlot(TileType.Cross, hud.earnedFlashColor); // held: for the tutorial (HoldEarnedFlash)
+            else earnedFlashOwed = true; // it plays when the tutorial lets go
             hud.LogTogether(deliveredNow.Select(o => o.spec.color).ToArray(), bonus, $"{comboPointsPerObject}×{deliveredNow.Count} =");
 
             RefreshAll();
@@ -369,7 +371,7 @@ public partial class GameManager
     bool stuckClose;  // some object is only a few squares short of its ring
     float stuckSince; // when the player got stuck, or last placed a tile while stuck
 
-    float StuckWait => stuckClose ? stuckSecondsBeforeNotice : noticeWhenFar ? farSecondsBeforeNotice : float.PositiveInfinity;
+    float StuckWait => stuckClose ? stuckSecondsBeforeNotice : farSecondsBeforeNotice;
     int CloseGap => level.boards.Max(b => b.width * b.height) >= largeBoardSquares ? closeGapLargeBoards : closeGapSmallBoards;
 
     // afterPlacement: called after a tile was placed (restarts the count)

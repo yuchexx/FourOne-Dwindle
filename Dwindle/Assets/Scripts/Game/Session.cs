@@ -57,6 +57,9 @@ public static class Session
     public static bool lightMode { get => lightModeValue; set { lightModeValue = value; SetBool("lightMode", value); ApplyAppearance(); } }
     public static bool highContrast { get => highContrastValue; set { highContrastValue = value; SetBool("highContrast", value); ApplyAppearance(); } }
     static bool lightModeValue, highContrastValue;
+    // Settings > Visual > Mosaic hover: menu wall squares break off under the mouse (WallTouch)
+    public static bool wallHover { get => wallHoverValue; set { wallHoverValue = value; SetBool("wallHover", value); WallTouch.On = value; } }
+    static bool wallHoverValue = true;
     static void ApplyAppearance() => UIPalette.SetAppearance(lightModeValue, highContrastValue);
 
     // Settings: the supply shows only the tiles this level hands out (the + always, since it can be earned)
@@ -171,7 +174,7 @@ public static class Session
     {
         ForgetLevels();
         foreach (var k in new[] {
-    "unlockAll", "placement", "themeColor", "lightMode", "highContrast", "compactSupply",
+    "unlockAll", "placement", "themeColor", "lightMode", "highContrast", "wallHover", "compactSupply",
     "showTutorials", "showHintTips", "animateUndo",
     "undoByStep", "showBreaks", "musicVolume",
     "effectsVolume", "playerId", "levelOrder"
@@ -197,17 +200,41 @@ public static class Session
         PlayerPrefs.Save();
     }
 
+#if UNITY_EDITOR
+    // the tutorials as not seen yet: each level's pop-up and guide, and the hint guide's stages (stars and settings stay)
+    static void ForgetSeen()
+    {
+        for (int i = 0; i < 200; i++) { PlayerPrefs.DeleteKey($"{Key}level{i}.popup"); PlayerPrefs.DeleteKey($"{Key}level{i}.guide"); }
+        for (int s = 1; s <= 3; s++) PlayerPrefs.DeleteKey(Key + "hintguide" + s);
+        PlayerPrefs.Save();
+    }
+#endif
+
     static void SetBool(string name, bool value) => SetInt(name, value ? 1 : 0);
     static void SetInt(string name, int value) { PlayerPrefs.SetInt(Key + name, value); PlayerPrefs.Save(); }
     static void SetFloat(string name, float value) => PlayerPrefs.SetFloat(Key + name, value); // a slider: written out by SaveNow
     public static void SaveNow() => PlayerPrefs.Save(); // Settings closed: the volumes go to disk
     static bool GetBool(string name, bool fallback) => PlayerPrefs.GetInt(Key + name, fallback ? 1 : 0) == 1;
 
-    // reads what was saved (defaults on a first visit). also runs each time Play is pressed in the editor
+    // each time the game starts (and each time Play is pressed in the editor). in the editor, with Tools > Dwindle > Fresh
+    // Save Each Play on (the default), every pop-up and guide shows again as for a new player; stars and settings stay
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void OnStart()
+    {
+#if UNITY_EDITOR
+        if (FreshSaveEachPlay) ForgetSeen();
+#endif
+        Load();
+    }
+    public const string FreshSaveKey = "Dwindle.FreshSaveEachPlay"; // (Editor/FreshSaveMenu.cs)
+#if UNITY_EDITOR
+    static bool FreshSaveEachPlay => UnityEditor.EditorPrefs.GetBool(FreshSaveKey, true);
+#endif
+
+    // reads what was saved (defaults on a first visit)
     static void Load()
     {
-        unlockAllValue = GetBool("unlockAll", false);
+        unlockAllValue = GetBool("unlockAll", DevTools); // the editor: on from a first visit (it only works there)
         placementValue = (Placement)PlayerPrefs.GetInt(Key + "placement", (int)Placement.Both);
         int savedTheme = PlayerPrefs.GetInt(
     Key + "themeColor",
@@ -220,6 +247,7 @@ public static class Session
 
         lightModeValue = GetBool("lightMode", false);
         highContrastValue = GetBool("highContrast", false);
+        wallHoverValue = GetBool("wallHover", true); WallTouch.On = wallHoverValue;
         ApplyAppearance();
         ApplyThemeColor();
 

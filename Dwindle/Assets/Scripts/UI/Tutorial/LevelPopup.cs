@@ -132,10 +132,11 @@ public class LevelPopup : MonoBehaviour
     }
     static readonly Vector2 ButtonSize = new Vector2(120f, 44f); // as the guide's Next button
     const float ButtonPad = 20f;
-    // the layouts set by hand in Play mode (2026-11-26), then made taller for the guide-size button (the content moved down
+    // the layouts set by hand in Play mode, then made taller for the guide-size button (the content moved down
     // by half the extra, so it keeps its place from the top)
     static readonly List<Layout> Layouts = new()
     {
+        new Layout { key = "welcome",   panel = new Vector2(600f, 380f), title = new Vector2(0f, 100f), body = new Vector2(0f, -15f) },                                                // Level 1, before "tiles"
         new Layout { key = "tiles",     panel = new Vector2(700f, 470f), title = new Vector2(0f, 180f), body = new Vector2(0f, 130f), demos = new Vector2(0f, -40f),  spacing = 300f }, // Level 1
         new Layout { key = "junctions", panel = new Vector2(700f, 520f), title = new Vector2(0f, 205f), body = new Vector2(0f, 155f), demos = new Vector2(0f, -20f),  spacing = 220f }, // Level 3
         new Layout { key = "realplay",  panel = new Vector2(600f, 380f), title = new Vector2(0f, 115f), body = new Vector2(0f, -15f) },                                                // Level 5
@@ -204,6 +205,8 @@ public class LevelPopup : MonoBehaviour
         Vector2 V(float x, float y) => new Vector2(x, y);
         switch (key)
         {
+            case "welcome": // the very first pop-up, before the tiles' (Level 1)
+                return ("Welcome!", "Every object wants to reach its ring.\nLet's build them a road!\nWe'll start with the tiles, then show you\naround the screen and its controls.", list);
             case "tiles":
             {
                 One("I goes straight", TileType.StraightH, new[] { V(-0.5f, 0), V(0.5f, 0) }); // lying down: in from the left, out the right
@@ -330,7 +333,7 @@ public class LevelPopup : MonoBehaviour
             {
                 var path = d.runs[ri][j];
                 var ext = Extend(path, endOut);
-                if (d.endLines && board != null && board.showEndLines && path.Length >= 2)
+                if (d.endLines && board != null && path.Length >= 2)
                 {
                     var color = RunColors[(d.turns != null ? ri : j) % RunColors.Length];
                     EndDots(root, Pos(d, ext[0]), Pos(d, path[0]), color, board);

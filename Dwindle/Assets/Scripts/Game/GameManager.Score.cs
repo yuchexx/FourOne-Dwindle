@@ -50,38 +50,43 @@ public partial class GameManager
         return true;
     }
 
-    void ShowFinale(bool fromLevels)
+    void ShowFinale()
     {
         if (PopupCanvas == null) return;
         menu.HideMenu(); // the end window goes: the last level's score with it
         var colors = menu.levelSelect != null ? menu.levelSelect.SectionColors() : null; // the swatches as the cards' colors
         var star = menu.levelSelect != null && menu.levelSelect.cardTemplate != null && menu.levelSelect.cardTemplate.stars.Length > 0 ? menu.levelSelect.cardTemplate.stars[0] : null; // drawn as the cards' stars
-        FinaleScreen.Show(PopupCanvas, PopupFont, colors, () => { if (fromLevels && menu.levelsScreen != null) menu.levelsScreen.SetActive(false); ShowStartScreen(); }, "home", star, Confetti()); // Home: the title screen, from either way in
+        FinaleScreen finale = null;
+        finale = FinaleScreen.Show(PopupCanvas, PopupFont, colors, () => GoHome(true, () => { if (finale != null) Destroy(finale.gameObject); }), "home", star, Confetti()); // Home: the wall builds over the ending itself, then the title screen
+        finale.stayOnClose = true;
     }
 
-    // the confetti: the six bright group colors and the stars' gold and purple
+    // the ending's confetti. dark mode: star gold and a pale gold, the accent with a light tint and a
+    // deep shade of it, a bright purple, the Start color and white; the accents and the purple follow the theme (OkLCh hue
+    // turn, as the backgrounds), the golds and white stay. light mode: the same soft purples, pinks and blues in every theme,
+    // yellow and green very light
+    static readonly (float deg, float l, float c)[] LightConfetti = {
+        (350f, 0.78f, 0.13f), (10f, 0.84f, 0.10f), (330f, 0.76f, 0.14f),   // pinks
+        (305f, 0.72f, 0.15f), (290f, 0.82f, 0.10f), (280f, 0.76f, 0.13f),  // purples and lilac
+        (262f, 0.72f, 0.14f), (245f, 0.82f, 0.10f), (230f, 0.86f, 0.08f),  // blues and sky
+        (100f, 0.95f, 0.06f), (150f, 0.94f, 0.05f) };                      // yellow and green
     Color[] Confetti()
     {
-        var list = new System.Collections.Generic.List<Color>();
-        if (menu.levelSelect != null) list.AddRange(menu.levelSelect.groupColors);
-        list.Add(UIPalette.Current.star); list.Add(UIPalette.Current.purpleStar);
-        if (UIPalette.LightVersion) // light color version: mostly purples, pinks and blues; yellow and green very light
-        {
-            list.Clear();
-            foreach (var (deg, lightness, chroma) in new[] {
-                (350f, 0.78f, 0.13f), (10f, 0.84f, 0.10f), (330f, 0.76f, 0.14f),   // pinks
-                (305f, 0.72f, 0.15f), (290f, 0.82f, 0.10f), (280f, 0.76f, 0.13f),  // purples and lilac
-                (262f, 0.72f, 0.14f), (245f, 0.82f, 0.10f), (230f, 0.86f, 0.08f),  // blues and sky
-                (100f, 0.95f, 0.06f), (150f, 0.94f, 0.05f) })                       // yellow and green, very light
-                list.Add(OkColor.Make(lightness, chroma, deg * Mathf.Deg2Rad));
-        }
-        return list.ToArray();
+        if (UIPalette.LightMode) return System.Array.ConvertAll(LightConfetti, k => OkColor.Make(k.l, k.c, k.deg * Mathf.Deg2Rad));
+        var p = UIPalette.Current; var gold = p.star; var accent = Wall.DarkAccent;
+        var (al, ac, ah) = OkColor.Lch(accent);
+        return new Color[] {
+            gold, OkColor.Make(0.93f, 0.09f, OkColor.Hue(gold)),                 // star gold, pale gold
+            accent, OkColor.Make(Mathf.Min(0.92f, al + 0.16f), ac * 0.6f, ah),   // the accent, a light tint of it
+            OkColor.Make(Mathf.Max(0.35f, al - 0.18f), ac * 1.1f, ah),           // a deep accent
+            UIPalette.Turned(new Color32(0xB5, 0x4C, 0xFF, 0xFF)),                // a bright purple
+            p.Get(UIPalette.Role.HomeStart), Color.white };                       // the Start color, white
     }
 
     // a card on the Levels page: its level, or the end card past the last level
     void PickCard(int index)
     {
-        if (index >= Levels.All.Count) ShowFinale(true);
+        if (index >= Levels.All.Count) ShowFinale();
         else LoadLevel(index);
     }
 

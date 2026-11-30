@@ -114,7 +114,7 @@ public static partial class Tutorials
 
     static List<TutorialStep> FirstLevel(GameManager game) => new()
     {
-        // read: the screen (the user's sketch): a box around each HUD group, a short line outside it
+        // read: the screen: a box around each HUD group, a short line outside it
         new TutorialStep
         {
             text = "Check the game screen.",

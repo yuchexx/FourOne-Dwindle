@@ -21,7 +21,7 @@ public sealed class ReadableRulesText : MonoBehaviour
         bool light = UIPalette.LightMode, contrast = UIPalette.HighContrast;
         if (label.text != appliedText) source = label.text;
         if (label.color != appliedColor) requested = label.color;
-        bool lightVersion = UIPalette.LightVersion; // the light color version: the picked text color, colored parts as written, no darkening
+        bool lightVersion = UIPalette.LightVersion; // the light color version: its own text color, colored parts as written, no darkening
         bool greyish = Mathf.Max(requested.r, Mathf.Max(requested.g, requested.b)) < 0.9f; // a quieter grey note, not white text
         var picked = UIPalette.Current.LightTurn(greyish ? UIPalette.Current.rulesMutedLight : UIPalette.Current.rulesTextLight);
         var cardTitle = RulesDemoUI.HighlightText;
@@ -29,7 +29,7 @@ public sealed class ReadableRulesText : MonoBehaviour
         var surface = fixedDarkSurface ? RulesDemoUI.Panel : UIPalette.Current.panel;
         float minimum = contrast ? 7f : 4.5f;
         bool neutral = Mathf.Max(requested.r, Mathf.Max(requested.g, requested.b)) - Mathf.Min(requested.r, Mathf.Min(requested.g, requested.b)) < .12f;
-        var ink = lightVersion ? (neutral ? picked : fixedDarkSurface ? cardTitle : requested) // light color version: the picks (a card's colored text: its title)
+        var ink = lightVersion ? (neutral ? picked : fixedDarkSurface ? cardTitle : requested) // light color version: its own colors (a card's colored text: its title)
             : neutral ? (fixedDarkSurface ? Color.white : UIPalette.Current.text) : requested;
         appliedColor = lightVersion ? ink : UIPalette.EnsureContrast(ink, surface, minimum);
         appliedColor.a = requested.a;

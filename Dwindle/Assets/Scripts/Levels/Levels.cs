@@ -84,6 +84,7 @@ public static partial class Levels
         l.colorGroup = 0;
         l.teach = true; // needs all 3 stars to unlock the next level
         l.trick = "tiles and controls";
+        l.noPlus = true; // one object: no combo, so no +
         l.popup = "tiles"; // the pop-up before it (LevelPopups)
         l.tutorial = "FirstLevel";
         l.solution = Solutions.Level1();
@@ -101,6 +102,7 @@ public static partial class Levels
         Obj(l, "Red", Red, 0, -1, 0, Dir.E, 0, 2, 3);
         Obj(l, "Blue", Blue, 0, 3, 1, Dir.W, 0, 1, -1);
         l.colorGroup = 0;
+        l.noPlus = true; // no + here yet (it comes in Level 3)
         l.solution = Solutions.Level2();
         return l;
     }
@@ -369,7 +371,7 @@ public static partial class Levels
     // a group of 4 and a pair on a 5x5 core; 15,208 best plans (roads up to 1 square longer)
     static LevelData Level16()
     {
-        var l = new LevelData { title = "Level 16", targetScore = 1425, bestTiles = 16, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 16", targetScore = 1425, bestTiles = 16, bestPlanHint = Tips.MorePairsForPlus };
         l.SetBoards((5, 5));
         l.inventory = Inv(cross: 3, es: 1, h: 5, v: 4, tNES: 1, tESW: 2, tSWN: 2, tWNE: 3);
         Obj(l, "Red", Red, 0, 2, 5, Dir.S, 0, -1, 1);
@@ -719,7 +721,7 @@ public static partial class Levels
     static LevelData Level31()
     {
         var l = new LevelData { title = "Level 31", targetScore = 1025, bestTiles = 13,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.Pairs };
+            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.PairsAndDetour };
         l.SetBoards((5, 4), (5, 4));
         l.inventory = Inv(cross: 1, ne: 2, es: 1, sw: 3, wn: 1, v: 1, tNES: 1, tESW: 2, tSWN: 1, tWNE: 2);
         Door(l, "A", 1, 0, 3, Dir.W);

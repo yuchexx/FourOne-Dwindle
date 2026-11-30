@@ -42,8 +42,34 @@ public class MenuView : MonoBehaviour
 
     int currentRulesPage;
 
+    HomeWall homeWall;
+    bool closing;
+
+    // the mosaic walls (the Level complete screen makes its own pile): the Levels page's strips along the
+    // bottom and in the top right, the Leave screen's four corners, the Rules window down its right side
+    void BuildWalls()
+    {
+        homeWall = startScreen.GetComponent<HomeWall>();
+        if (homeWall == null) homeWall = startScreen.AddComponent<HomeWall>();
+        if (levelsScreen != null)
+        {
+            var s = WallPatch.Make(levelsScreen.transform, "WallStrip"); s.edge = WallPatch.Edge.Bottom; s.seed = 5;
+            var u = WallPatch.Make(levelsScreen.transform, "WallStripTop"); u.span = 0.5f; u.fromRight = true; u.seed = 6;
+            u.moveFrom = new[] { new Vector2Int(10, 1) }; u.moveTo = new[] { new Vector3(11f, -0.5f, 0.71f) }; // the square by the title: up, half off the top edge, a bit smaller than the half square under the page numbers
+        }
+        if (leaveDialog != null && leaveDialog.panel != null)
+            foreach (var (top, right) in new[] { (true, false), (true, true), (false, false), (false, true) }) // the same pattern, mirrored
+            {
+                var c = WallPatch.Make(leaveDialog.panel.transform, "WallCorner"); c.edge = WallPatch.Edge.Corner; c.rows = 4; c.plain = true; c.offEdge = 0.3f; c.seed = 21; c.fromRight = right; c.fromBottom = !top;
+                c.gameObject.AddComponent<RectMask2D>(); // cut at the window's edges
+            }
+        if (endWindow != null) endWindow.covered = () => { if (leaveDialog != null && leaveDialog.panel.activeSelf) leaveDialog.Close(); }; // End level: the Leave screen goes once the Level complete screen covers it
+        if (rulesPopup != null) { var box = rulesPopup.transform.Find("RulesPanel"); SideWall.Make(box != null ? box : rulesPopup.transform, 48f, 1f); }
+    }
+
     void Awake()
     {
+        BuildWalls();
         foreach (var tab in rulesTabs)
         {
             if (tab.selectedWidth > 0f)
@@ -112,28 +138,55 @@ public class MenuView : MonoBehaviour
             var c = t.color;
             if (Mathf.Abs(c.r - RulesYellow.r) < 0.03f && Mathf.Abs(c.g - RulesYellow.g) < 0.03f && Mathf.Abs(c.b - RulesYellow.b) < 0.03f) yellowColor.Add(t);
         }
-        var p = UIPalette.Current; bool lightVersion = UIPalette.LightVersion; // the light color version: the picked Rules colors
+        var p = UIPalette.Current; bool lightVersion = UIPalette.LightVersion; // the light color version: its own Rules colors
         var tutorial = lightVersion ? p.LightTurn(p.rulesHighlightLight) : p.themeTint; // the theme color lightened, as before
         if (yellowColor.Contains(t)) t.color = lightVersion ? p.LightTurn(p.rulesHeadingsLight) : p.text; // the headings (whole yellow texts): white, as the other screen titles
         if (yellowSource[t] != null) t.text = System.Text.RegularExpressions.Regex.Replace(yellowSource[t], "#F5C454", "#" + ColorUtility.ToHtmlStringRGB(tutorial), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }
 
     // the title screen. startText: the Start button's text
-    public void ShowStart(string startText = null)
+    // wall: the wall builds back over the screen, landing last on Start (Level complete's Home, the ending's Home)
+    // covered: runs as the screens switch (under the whole wall)
+    public void ShowStart(string startText = null, bool wall = false, System.Action covered = null)
     {
-        CloseOverlays();
+        if (startLabel != null && startText != null) startLabel.text = startText;
+        void Switch() { CloseOverlays(); covered?.Invoke(); ShowStartNow(); } // the end window stays up under the wall till it's whole
+        if (!wall) { Switch(); return; }
+        Transition(true, Switch);
+    }
+
+    void ShowStartNow()
+    {
         startScreen.SetActive(true);
         if (levelsScreen != null) levelsScreen.SetActive(false);
         gameScreen.SetActive(false);
-        if (startLabel != null && startText != null) startLabel.text = startText;
+    }
+
+    // the mosaic wall between screens: from the title screen it breaks open into the level (Start); from a level or the
+    // ending it builds up over it (switchNow runs once it's whole) and the title screen is under it (toHome)
+    void Transition(bool toHome, System.Action switchNow)
+    {
+        if (closing) return; // one at a time (its blocker stops clicks meanwhile)
+        bool fromHome = startScreen.activeSelf, fromOther = gameScreen.activeSelf || (levelsScreen != null && levelsScreen.activeSelf);
+        if (homeWall == null || (!fromHome && !fromOther)) { switchNow(); return; } // the first screen: no transition
+        if (fromHome && toHome) { switchNow(); return; } // already there
+        var canvas = startScreen.GetComponentInParent<Canvas>(true);
+        if (fromHome) { StartCoroutine(homeWall.Play(canvas, null, false)); switchNow(); return; }
+        closing = true;
+        StartCoroutine(homeWall.Play(canvas, () => { closing = false; switchNow(); }, true));
     }
 
     public void ShowGame()
     {
         CloseOverlays();
-        startScreen.SetActive(false);
-        if (levelsScreen != null) levelsScreen.SetActive(false);
-        gameScreen.SetActive(true);
+        if (gameScreen.activeSelf || (levelsScreen != null && levelsScreen.activeSelf)) // a restart, the next level, or a level card: no transition
+        { startScreen.SetActive(false); if (levelsScreen != null) levelsScreen.SetActive(false); gameScreen.SetActive(true); return; }
+        Transition(false, () =>
+        {
+            startScreen.SetActive(false);
+            if (levelsScreen != null) levelsScreen.SetActive(false);
+            gameScreen.SetActive(true);
+        });
     }
 
     public void CloseOverlays()
@@ -148,7 +201,7 @@ public class MenuView : MonoBehaviour
     {
         if (levelsScreen == null || levelSelect == null) { Debug.LogWarning("MenuView: Levels Screen and Level Select aren't set up yet."); return; }
         CloseOverlays();
-        startScreen.SetActive(false);
+        startScreen.SetActive(false); // no transition
         levelsScreen.SetActive(true);
         levelSelect.Open(); // refresh, and open on the last opened level's page
     }
@@ -156,7 +209,7 @@ public class MenuView : MonoBehaviour
     // the Levels page's Back button
     public void HideLevels()
     {
-        levelsScreen.SetActive(false);
+        levelsScreen.SetActive(false); // no transition
         startScreen.SetActive(true);
     }
 
@@ -213,7 +266,7 @@ public class MenuView : MonoBehaviour
             var readable = t.GetComponent<ReadableRulesText>();
             if (readable != null) readable.enabled = false;
             if (stars) t.text = System.Text.RegularExpressions.Regex.Replace(t.text, "<color=#[0-9A-Fa-f]{6}>", "<color=#" + ColorUtility.ToHtmlStringRGB(themeColor) + ">"); // "Stage 2 hints"
-            if (title) t.color = UIPalette.LightVersion ? RulesDemoUI.HighlightText : themeColor; // the Scoring cards' titles (light color version: picked)
+            if (title) t.color = UIPalette.LightVersion ? RulesDemoUI.HighlightText : themeColor; // the Scoring cards' titles (light color version: its own color)
             if (stars && UIPalette.LightVersion) t.color = UIPalette.Current.LightTurn(UIPalette.Current.rulesTextLight); // its words (light color version: the Rules text pick)
         }
 
@@ -252,6 +305,13 @@ public class MenuView : MonoBehaviour
     }
 
     // hides the Leave and End screens
+    // End level on the Leave screen: the Leave screen stays up under the fading-in window and goes once it's covered
+    public void HideForEnd()
+    {
+        if (leaveDialog != null && leaveDialog.panel.activeSelf) { if (endWindow != null) endWindow.Close(); }
+        else HideMenu();
+    }
+
     public void HideMenu()
     {
         if (leaveDialog != null) leaveDialog.Close();

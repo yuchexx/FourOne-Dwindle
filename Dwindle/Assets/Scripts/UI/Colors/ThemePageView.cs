@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// the Settings Theme tab: the theme color buttons, Dark / Light and High contrast, set up in the scene like the other
+// the Settings Visual tab: the theme color buttons, Dark / Light, High contrast and Mosaic hover, set up in the scene like the other
 // tabs' rows; this hooks them to Session and marks the chosen ones
 public sealed class ThemePageView : MonoBehaviour
 {
@@ -12,6 +12,8 @@ public sealed class ThemePageView : MonoBehaviour
     public Button darkButton, lightButton;
     [Tooltip("High contrast row's switch")]
     public Toggle contrastToggle;
+    [Tooltip("Mosaic hover row's switch: menu wall squares break off under the mouse")]
+    public Toggle wallHoverToggle;
 
     static readonly string[] Swatches = { "PurpleTheme", "BlueTheme", "TealTheme", "RoseTheme" };
     TMP_Text heading;
@@ -25,6 +27,7 @@ public sealed class ThemePageView : MonoBehaviour
         if (darkButton != null) darkButton.onClick.AddListener(() => Session.lightMode = false);
         if (lightButton != null) lightButton.onClick.AddListener(() => Session.lightMode = true);
         if (contrastToggle != null) contrastToggle.onValueChanged.AddListener(on => Session.highContrast = on);
+        if (wallHoverToggle != null) wallHoverToggle.onValueChanged.AddListener(on => Session.wallHover = on);
     }
 
     void OnEnable() { UIPalette.Changed += RefreshLater; dirty = true; }
@@ -40,6 +43,7 @@ public sealed class ThemePageView : MonoBehaviour
         Mark(darkButton, !Session.lightMode);
         Mark(lightButton, Session.lightMode);
         if (contrastToggle != null) contrastToggle.SetIsOnWithoutNotify(Session.highContrast);
+        if (wallHoverToggle != null) wallHoverToggle.SetIsOnWithoutNotify(Session.wallHover);
         for (int i = 0; i < Swatches.Length; i++)
         {
             var t = colors.transform.Find(Swatches[i]);

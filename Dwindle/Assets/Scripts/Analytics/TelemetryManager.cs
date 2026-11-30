@@ -2,15 +2,9 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
-// using UnityEditor;
 using UnityEngine;
 using UnityEngine.Networking;
-// using NUnit.Framework.Internal;
-// using System.Runtime.CompilerServices;
-// using UnityEditor.AdaptivePerformance.Editor;
-// using Unity.VisualScripting;
 
 
 // Persistent metric tracker that operates all throughout a
@@ -132,7 +126,6 @@ public class TelemetryManager : MonoBehaviour
     /*
     public void eventSub(GameAction gameAction)
     {
-        Debug.Log($"GETTING the EVENT");
         if (currLevel == 0) return;
         if (gameAction.kind == GameActionKind.Undo || gameAction.kind == GameActionKind.TakeBack)
         {
@@ -312,7 +305,6 @@ public class TelemetryManager : MonoBehaviour
 
     public void eventSub(GameAction a)
     {
-        Debug.Log($"GETTING the EVENT");
         if (currLevel == 0) return;
         switch (a.kind)
         {

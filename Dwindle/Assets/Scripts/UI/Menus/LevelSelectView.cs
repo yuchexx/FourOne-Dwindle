@@ -15,8 +15,6 @@ public class LevelSelectView : MonoBehaviour
     [Header("Cards")]
     public LevelCard cardTemplate;
     [Min(1)] public int cardsPerRow = 4;
-    [Tooltip("A short row (fewer than Cards Per Row) starts at the left, under the full rows; off: centered")]
-    public bool leftAlignRows = true;
     [Tooltip("Rows of cards on one page; more go on the next page")]
     [Min(1)] public int rowsPerPage = 4;
     [Tooltip("Space between cards side by side")]
@@ -36,8 +34,6 @@ public class LevelSelectView : MonoBehaviour
 
     // the card past the last level, once it's passed: opens the ending screen
     const string EndCardText = "The End";
-    // each color group's own color (the ending's confetti uses them)
-    [NonSerialized] public Color[] groupColors = { new Color32(0x6B, 0x70, 0xF0, 0xFF), new Color32(0xE0, 0x52, 0x4F, 0xFF), new Color32(0x3F, 0xAE, 0x6A, 0xFF), new Color32(0xEF, 0x8A, 0x2C, 0xFF), new Color32(0xC2, 0x56, 0x9B, 0xFF), new Color32(0x4A, 0x7F, 0xE0, 0xFF) };
     // section shades: the theme color darkened toward this, sections taking turns between a lighter and
     // a darker deep shade; every card of a section the same
     static readonly Color ShadeToward = new Color32(0x0E, 0x0F, 0x12, 0xFF);
@@ -140,7 +136,7 @@ public class LevelSelectView : MonoBehaviour
             else
             {
                 rt.sizeDelta = cardSize;
-                int across = leftAlignRows ? cardsPerRow : Mathf.Min(cardsPerRow, cards.Count - (i - inRow));
+                int across = cardsPerRow; // a short row starts at the left, under the full rows
                 rt.anchoredPosition = new Vector2(firstCard.x + (inRow - (across - 1) / 2f) * (cardSize.x + cardSpacing), RowY(row));
             }
             pageOf.Add(row / rowsPerPage);
@@ -201,7 +197,8 @@ public class LevelSelectView : MonoBehaviour
                 if (card.button.targetGraphic != null) card.button.targetGraphic.color = endFill;
                 card.label.color = UIPalette.LightVersion ? UIPalette.WhiteOn(endFill) : UIPalette.BestText(endFill); // (light color version: white) // black or white, whichever reads better (light color version: white)
                 card.label.text = EndOpen ? names[i] : lockedText;
-                card.label.fontStyle |= TMPro.FontStyles.UpperCase | TMPro.FontStyles.Bold; // THE END in bold capitals
+                if (EndOpen) card.label.fontStyle |= TMPro.FontStyles.UpperCase | TMPro.FontStyles.Bold; // THE END in bold capitals
+                else card.label.fontStyle &= ~TMPro.FontStyles.UpperCase; // locked: "Locked" as written, like the other locked cards
                 PlaceLabel(card.label, false); // centred on the card
                 foreach (var st in card.stars) st.gameObject.SetActive(false);
                 continue;

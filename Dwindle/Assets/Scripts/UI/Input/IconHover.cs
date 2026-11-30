@@ -18,11 +18,10 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
     [Tooltip("On: a white icon and name rest in the palette's HUD text color (the theme's contrast); colored ones keep theirs")]
     public bool paletteRest = true;
 
+    [System.NonSerialized] public bool accentRest; // rests in a light purple instead (set by the Leave and Level complete screens for their other buttons)
+    static readonly Color OtherColor = new Color32(0x8E, 0x95, 0xFF, 0xFF); // #8E95FF
+
     [Header("Hover")]
-    [Tooltip("On: the hover color is the palette's Hover. Off: Hover Color")]
-    [UnityEngine.Serialization.FormerlySerializedAs("accentHover")]
-    public bool paletteHover = true;
-    public Color hoverColor = new Color32(0x7C, 0x83, 0xF7, 0xFF);
     [Tooltip("How much bigger under the mouse (1 = no change)")]
     [Range(1f, 1.5f)] public float hoverScale = 1.1f;
     [Tooltip("Seconds to grow and shrink (0 = at once)")]
@@ -63,7 +62,7 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         Restore(icon, iconColor);
         Restore(label, labelColor);
         if (!paletteRest || UIPalette.Current == null) return;
-        var rest = UIPalette.Current.hudText;
+        var rest = accentRest ? OtherColor : UIPalette.Current.hudText;
         if (iconWhite && icon != null) icon.color = new Color(rest.r, rest.g, rest.b, icon.color.a);
         if (labelWhite && label != null) label.color = new Color(rest.r, rest.g, rest.b, label.color.a);
     }
@@ -104,7 +103,7 @@ public class IconHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         }
         look = next;
         if (look == Look.Normal) { ApplyNormal(); return; }
-        var hover = paletteHover && UIPalette.Current != null ? UIPalette.Current.hover : hoverColor;
+        var hover = UIPalette.Current != null ? UIPalette.Current.hover : (Color)new Color32(0x7C, 0x83, 0xF7, 0xFF); // the palette's Hover
         if (icon != null) icon.color = Pick(iconColor, hover);
         if (label != null) label.color = Pick(labelColor, hover);
     }

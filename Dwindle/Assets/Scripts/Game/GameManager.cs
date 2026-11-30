@@ -33,8 +33,6 @@ public partial class GameManager : MonoBehaviour
     [Min(1)] public int closeGapLargeBoards = 3;
     [Tooltip("A board with at least this many squares counts as large (4x3 = 12)")]
     [Min(1)] public int largeBoardSquares = 12;
-    [Tooltip("Show the notice too when stuck far from every ring")]
-    public bool noticeWhenFar = true;
     [Tooltip("Seconds without placing a tile, while stuck far from every ring, before the notice shows")]
     [Min(0f)] public float farSecondsBeforeNotice = 20f;
 
@@ -143,7 +141,7 @@ public partial class GameManager : MonoBehaviour
         endWindowHeld = false; // for the tutorial: a held end window never outlives its level
         SetPauseUsable(true);
         levelEndHeld = false;  // for the tutorial: nor a held level end (GameManager.Tutorial.cs)
-        earnedFlashHeld = false; // for the tutorial: nor a held earned flash (GameManager.Tutorial.cs)
+        earnedFlashHeld = earnedFlashOwed = false; // for the tutorial: nor a held earned flash (GameManager.Tutorial.cs)
         removalHeld = false;     // for the tutorial: nor a held tile removal (GameManager.Tutorial.cs)
         ShowTutorialButton(TutorialButtonFor(index)); // for the tutorial: its button by the title, once it's earned
 
@@ -211,9 +209,10 @@ public partial class GameManager : MonoBehaviour
         Report(snapshot.action); // for the tutorial
     }
 
-    // the supply dock's tile types, in the dock's order
+    // the supply dock's tile types, in the dock's order (only this level's tiles: the + too, unless the level gives none and
+    // none was earned)
     IEnumerable<TileType> SupplyTypes() => Tiles.SupplyOrder.Where(t =>
-        !Session.compactSupply || t == TileType.Cross || level.inventory.GetValueOrDefault(t) > 0 || level.startTiles.Exists(s => s.tile == t)); // a starting tile's type too (it can go back to the dock)
+        !Session.compactSupply || (t == TileType.Cross && (!level.noPlus || inventory.GetValueOrDefault(t) > 0)) || level.inventory.GetValueOrDefault(t) > 0 || level.startTiles.Exists(s => s.tile == t)); // a starting tile's type too (it can go back to the dock)
 
     // tiles can be picked and placed: the level is on, nothing moving
     bool CanAct() => !levelOver && !busy;
@@ -469,11 +468,15 @@ public partial class GameManager : MonoBehaviour
     {
         if (levelOver || busy) return;
         bool fromLeave = menu.leaveDialog != null && menu.leaveDialog.panel.activeSelf;
-        menu.HideMenu(); // the end window replaces the Leave screen
+        menu.HideForEnd(); // the end window replaces the Leave screen (fading in over it)
         FinishLevel("You ended the level.", showNow: fromLeave);
     }
 
-    public void ShowStartScreen()
+    // the wall transition only from the Level complete screen (its Home), not Leave's
+    public void ShowStartScreen() => GoHome(menu.endWindow != null && menu.endWindow.panel.activeInHierarchy);
+
+    // covered: runs once the wall is whole, as the title screen comes in (the ending is removed there)
+    void GoHome(bool wall, System.Action covered = null)
     {
         ClearRedo();
         hud.SetRedoAvailable(false);
@@ -487,7 +490,7 @@ public partial class GameManager : MonoBehaviour
         HideStuckNotice();
         board.ClearChoices();
         int next = Session.StartLevel(Levels.All.Count);
-        menu.ShowStart(next == 0 && Session.Get(0).stars == 0 ? "Start" : $"Continue: Level {next + 1}");
+        menu.ShowStart(next == 0 && Session.Get(0).stars == 0 ? "Start" : $"Continue: Level {next + 1}", wall, covered);
     }
 
     // Start: Level 1 until it's done, then the first level without a star this session
@@ -511,7 +514,7 @@ public partial class GameManager : MonoBehaviour
         else if (levelOver && Session.FinaleOpen) // the last level's Next: the ending screen
         {
             ReportLevel();
-            ShowFinale(false);
+            ShowFinale();
         }
     }
 

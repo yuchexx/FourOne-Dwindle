@@ -104,7 +104,7 @@ public class UIPalette : ScriptableObject
     static bool lightMode, contrast;
     public static bool LightMode => Application.isPlaying && lightMode;
     public static bool HighContrast => Application.isPlaying && contrast;
-    // dark mode: the page, panels and buttons can take their color from the picked theme colors (theme backgrounds
+    // dark mode: the page, panels and buttons can take their color from the theme color (theme backgrounds
     // below); High contrast mixes its near-blacks toward the theme; light mode keeps its own
     public Color background => LightMode ? Spread(Layered(Hex("#F2F3F7"), lightPage)) : HighContrast ? Themed(Color.black, highContrastTint.x) : Layered(baseBackground, page);
     public Color panel => LightMode ? Spread(Layered(Color.white, lightDock)) : HighContrast ? Themed(Hex("#111318"), highContrastTint.y) : Layered(basePanel, panels);
@@ -114,7 +114,7 @@ public class UIPalette : ScriptableObject
     public static Color? ChosenTheme => HasTheme ? DerivedTheme : (Color?)null; // the theme color in play (null: none chosen, the purple look)
     static bool ThemeBackgrounds => HasTheme && Current.themeBackgrounds;
 
-    // ---- the light color version: colors picked for Purple; other themes move each with its family (LightTurn) ----
+    // ---- the light color version: colors set for Purple; other themes move each with its family (LightTurn) ----
     // shared picks: one color used by several parts on purpose (change it here and they all follow)
     static readonly Color lightInk = Hex("#7177EA");        // the Rules headings, text and page number
     static readonly Color lightPeriwinkle = Hex("#7C83F7"); // the Rules step labels and selected tab (the base accent)
@@ -177,6 +177,10 @@ public class UIPalette : ScriptableObject
     // Dark: the home screen's Start, the contrast color a step deeper and stronger so its white label shows
     Color DarkStart { get { var (l, ch, hue) = OkColor.Lch(contrastColor); float deg = Mathf.Repeat(hue * Mathf.Rad2Deg, 360f); bool yellow = deg > 85f && deg < 130f; // a deep yellow goes olive: lean it gold, darken it less
         return OkColor.Make(l - (yellow ? 0.12f : 0.18f), ch * 1.5f, hue - (yellow ? 22f * Mathf.Deg2Rad : 0f)); } }
+    // Dark: the home screen's Start and the main icons (Next, Keep playing): soft gold; other themes keep its lightness and
+    // strength in their contrast hue
+    static readonly Color softGold = Hex("#F0C35A");
+    Color SoftStart { get { if (!HasTheme) return softGold; var (l, ch, _) = OkColor.Lch(softGold); return OkColor.Make(l, ch, OkColor.Lch(DarkStart).h); } }
 
     // ---- Dark mode: each surface's color for the Purple theme; other themes keep its saturation and brightness and its
     // hue's distance from the theme color (theme backgrounds) ----
@@ -188,13 +192,14 @@ public class UIPalette : ScriptableObject
     public Color board => LightMode ? Light(0.89f, 0.05f, -10f) : Strong(boardDark, "#1E2036");
     [System.NonSerialized] public Color squaresDark = Hex("#DCDEF5");      // the board's squares and the dock tiles' backs
     public Color squares => LightMode ? Light(0.985f, 0.025f, 18f) : Strong(squaresDark, "#EEF0FF");
-    // the road on every tile (board, dock, pop-ups) in each mode, picked for Purple
+    // the road on every tile (board, dock, pop-ups) in each mode, set for Purple
     [System.NonSerialized] public Color lightPaths = Hex("#8590D3"), tilePathsDark = Hex("#484A6D"), tilePathsDarkContrast = Hex("#313351");
     public Color tilePaths => LightMode ? Spread(lightPaths) : HighContrast ? tilePathsDarkContrast : tilePathsDark;
     [System.NonSerialized] public Color lockedSquaresDark = Hex("#B8BADB");
     public Color lockedSquares => LightMode ? Light(0.93f, 0.035f, -6f) : Strong(lockedSquaresDark, "#B4B7DA");
     [System.NonSerialized] public Color obstaclesDark = Hex("#18192F");
-    public Color obstacles => LightMode ? Light(0.80f, 0.05f, 0f) : Strong(obstaclesDark, "#07080F");
+    [System.NonSerialized] public Color lightObstacles = Hex("#707AB8"); // light mode's obstacles, set for Purple (the board moves it with the theme)
+    public Color obstacles => LightMode ? Spread(lightObstacles) : Strong(obstaclesDark, "#07080F");
     [System.NonSerialized] public Color doorsDark = Hex("#9DA0CB");
     public Color doors => LightMode ? Light(0.72f, 0.12f, 0f) : Strong(doorsDark, "#C9CCF2");
     [System.NonSerialized] public Color usedTileBackDark = Hex("#878AA5");
@@ -212,10 +217,12 @@ public class UIPalette : ScriptableObject
 
     // `dark` with this much of the theme color mixed in (backgrounds off or no theme: as it is)
     public static Color Themed(Color dark, float amount) => ThemeBackgrounds ? Color.Lerp(dark, DerivedTheme, amount) : dark;
-    // a surface picked for Purple, in the current theme (backgrounds off or no theme: fallback). Dark: turned by perceived
+    // a surface set for Purple, in the current theme (backgrounds off or no theme: fallback). Dark: turned by perceived
     // hue; light color version: moved with the theme family, like its other colors
     public static Color Layered(Color fallback, Color forPurple) => !ThemeBackgrounds ? fallback : LightVersion ? Current.FamilyCore(forPurple, 0) : Turned(forPurple);
     // a color made for Purple, its perceived hue turned as far as the theme is from Purple (perceived lightness and strength kept)
+    // the mosaic walls: the board's colors (which stay purple on the board itself) turned to the theme as the backgrounds are
+    public static Color ThemeTurn(Color forPurple) => ThemeBackgrounds ? Turned(forPurple) : forPurple;
     public static Color Turned(Color forPurple)
     {
         if (!HasTheme) return forPurple;
@@ -250,9 +257,9 @@ public class UIPalette : ScriptableObject
     // by perceived lightness, color strength and a small hue shift in degrees
     Color Light(float lightness, float chroma, float shift) => Spread(OkColor.Make(lightness, chroma * Vivid, OkColor.Hue(defaultAccent) + shift * Mathf.Deg2Rad));
     Color LightInk(float lightness, float chroma) => FamilyMove(OkColor.Make(lightness, chroma, OkColor.Hue(defaultAccent)), 0); // the theme hue, for text and the theme color
-    // a color picked for Purple, moved with its family to the current theme
+    // a color set for Purple, moved with its family to the current theme
     public Color LightTurn(Color forPurple) => FamilyMove(forPurple, -1);
-    public Color LabelTurn(Color forPurple, Color fill) => LightContrast && NearWhite(forPurple) ? WhiteOn(fill) : LightTurn(forPurple); // a label pick on its fill (white or near-white: see WhiteOn)
+    public Color LabelTurn(Color forPurple, Color fill) => LightContrast && NearWhite(forPurple) ? WhiteOn(fill) : LightTurn(forPurple); // a label color on its fill (white or near-white: see WhiteOn)
 
     // the light color version's three main colors for Purple (theme, titles, contrast), and for the theme now
     Color[] PurpleTrio() => new[] { OkColor.Make(0.66f, 0.17f, OkColor.Hue(defaultAccent)), lightPink, lightGold };
@@ -342,7 +349,7 @@ public class UIPalette : ScriptableObject
     {
         lightMode = light;
         contrast = highContrast;
-        Changed?.Invoke();
+        Raise();
     }
 
     // The player's selected UI color.
@@ -382,13 +389,13 @@ public class UIPalette : ScriptableObject
         Role.BoardFrame => boardFrame,
         Role.HintText => BestText(hint),
         Role.HudText => hudText,
-        Role.HomeTitle => LightVersion ? LightTurn(lightHomeTitle) : ReadableAccent, // the home screen (light color version: picked)
+        Role.HomeTitle => LightVersion ? LightTurn(lightHomeTitle) : ReadableAccent, // the home screen (light color version: its own color)
         Role.HomeSubtitle => LightVersion ? LightTurn(lightHomeSubtitle) : mutedText,
-        Role.HomeStart => LightVersion ? LightTurn(lightHomeStart) : !LightMode && !HighContrast ? DarkStart : accent, // (Dark: the contrast color, a bit deeper)
-        Role.HomeStartText => LightVersion ? LabelTurn(lightHomeStartText, LightTurn(lightHomeStart)) : !LightMode && !HighContrast ? Color.white : hudText, // (Dark: white)
-        Role.HomeButton => LightVersion ? LightTurn(lightHomeButtons) : button,
-        Role.HomeButtonText => LightVersion ? LabelTurn(lightHomeButtonText, LightTurn(lightHomeButtons)) : text,
-        Role.RulesWindow => LightVersion ? LightTurn(rulesWindowLight) : panel, // the Rules window (light color version: picked)
+        Role.HomeStart => LightVersion ? LightTurn(lightHomeStart) : !LightMode && !HighContrast ? SoftStart : accent, // (Dark: soft gold, the contrast color in other themes)
+        Role.HomeStartText => LightVersion ? LabelTurn(lightHomeStartText, LightTurn(lightHomeStart)) : !LightMode && !HighContrast ? background : hudText, // (Dark: the page color)
+        Role.HomeButton => LightVersion ? LightTurn(lightHomeButtons) : ThemeTurn(squares), // (Dark: tiles, as the wall's, turned to the theme)
+        Role.HomeButtonText => LightVersion ? LabelTurn(lightHomeButtonText, LightTurn(lightHomeButtons)) : ThemeTurn(board),
+        Role.RulesWindow => LightVersion ? LightTurn(rulesWindowLight) : panel, // the Rules window (light color version: its own color)
         Role.MainButton => LightVersion ? LightTurn(lightHomeStart) : accent, // a pop-up's main and other buttons (light color version: as the home screen)
         Role.MainButtonText => LightVersion ? LabelTurn(lightHomeStartText, LightTurn(lightHomeStart)) : accentText,
         Role.SideButton => LightVersion ? LightTurn(lightHomeButtons) : button,
@@ -413,11 +420,14 @@ public class UIPalette : ScriptableObject
     // a color was changed in the Inspector: everything using the palette updates
     // notifies UI components when the palette changes.
     public static event System.Action Changed;
+    // how many times the palette has changed: the mosaic walls repaint only when it moved on (Wall.Stale)
+    public static int Version { get; private set; }
+    static void Raise() { Version++; Changed?.Invoke(); }
 
     void OnValidate()
     {
         if (current == this || current == null)
-            Changed?.Invoke();
+            Raise();
     }
 
     static Color Hex(string hex) =>
@@ -430,7 +440,7 @@ public class UIPalette : ScriptableObject
     {
         color.a = 1f;
         chosenThemeColor = color;
-        Changed?.Invoke();
+        Raise();
     }
 
     // Clears runtime theme state before a new Play session.

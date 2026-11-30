@@ -26,7 +26,7 @@ public static class RulesDemoUI
     public enum Look { Board, Square, Road, Locked, Door, Mark }
     static readonly Color PanelBase = new Color(.235f, .245f, .30f), PathBase = new Color(.16f, .18f, .23f),
         TileBase = new Color(.82f, .84f, .89f), UsedBase = new Color(.45f, .47f, .53f), DoorBase = new Color(.61f, .63f, .68f);
-    public static Color Panel => UIPalette.Layered(PanelBase, UIPalette.Current.board); // the game's board color (the rest here: picked in the light color version)
+    public static Color Panel => UIPalette.Layered(PanelBase, UIPalette.Current.board); // the game's board color (the rest here: set for the light color version)
     public static Color TileFill => UIPalette.Layered(TileBase, UIPalette.LightVersion ? UIPalette.Current.rulesSquaresLight : UIPalette.Current.squares);
     public static Color Path => UIPalette.LightVersion ? UIPalette.Layered(PathBase, UIPalette.Current.rulesRoadsLight) : UIPalette.ThemedTile(PathBase);
     public static Color UsedFill => UIPalette.Layered(UsedBase, UIPalette.LightVersion ? UIPalette.Current.rulesLockedLight : UIPalette.Current.lockedSquares);

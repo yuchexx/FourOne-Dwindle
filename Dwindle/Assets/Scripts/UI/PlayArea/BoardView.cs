@@ -178,13 +178,12 @@ public partial class BoardView : MonoBehaviour
         // objects and rings sit on top of them
         startLines.Clear();
         ringLines.Clear();
-        if (showEndLines)
-            foreach (var spec in level.objects)
-            {
-                startLines[spec] = DottedLine(OutsidePos(spec.start, spec.heading), EdgePos(spec.start, spec.heading), spec.color, start: true);
-                foreach (var d in DirUtil.All) // the ring's side that faces the board
-                    if (InGrid(spec.dest + DirUtil.Offset(d))) ringLines[spec] = DottedLine(OutsidePos(spec.dest), EdgePos(spec.dest, d), spec.color, start: false);
-            }
+        foreach (var spec in level.objects)
+        {
+            startLines[spec] = DottedLine(OutsidePos(spec.start, spec.heading), EdgePos(spec.start, spec.heading), spec.color);
+            foreach (var d in DirUtil.All) // the ring's side that faces the board
+                if (InGrid(spec.dest + DirUtil.Offset(d))) ringLines[spec] = DottedLine(OutsidePos(spec.dest), EdgePos(spec.dest, d), spec.color);
+        }
 
         var objects = new List<MovingObject>();
         foreach (var spec in level.objects)
@@ -419,90 +418,11 @@ public partial class BoardView : MonoBehaviour
     }
     void KeepDoorsOnTop() { if (doorsRoot == null) return; doorsRoot.SetAsLastSibling(); doorsRoot.SetSiblingIndex(objectsRoot.GetSiblingIndex()); } // right under the objects (from the end, so the index is right)
 
-    // the dotted lines at the starts and rings
+    // the dotted lines at the starts and rings (they stay for the whole level)
     [Header("Start and ring lines")]
-    public bool showEndLines = true;
-    [Tooltip("On: a row of dots. Off: one solid line, End Line Dot Size thick (End Line Gap isn't used)")]
-    public bool endLineDotted = true;
-    [Range(0.02f, 0.3f)] public float endLineDotSize = 0.08f; // each dot (or the solid line's thickness), as a share of a square
+    [Range(0.02f, 0.3f)] public float endLineDotSize = 0.08f; // each dot, as a share of a square
     [Range(0.02f, 0.3f)] public float endLineGap = 0.06f;     // between dots, as a share of a square
     [Range(0f, 1f)] public float endLineOpacity = 0.75f;
-
-    [Tooltip("Keep an object's start line once it has moved onto the board (off: it goes when the object leaves)")]
-    public bool keepStartLine = true;
-    [Tooltip("Keep a ring's line once its object is delivered (off: it goes when the ring fills)")]
-    public bool keepRingLine = true;
-
-    // one start or ring line: its dots (or its bar) and where it runs, so the part an object has passed can be erased
-    class EndLine
-    {
-        public GameObject root;
-        public Vector2 from, dir;  // from the start (or the ring) toward the board's edge
-        public float length, thick;
-        public float reach;        // how far from the line an object still counts as on it (half a square)
-        public bool start;         // a start line: the object moves along dir. a ring line: against it
-        public readonly List<(GameObject dot, float t)> dots = new List<(GameObject, float)>(); // t: distance along dir
-        public RectTransform bar;
-        float passed;              // how much of the line the object has passed (from the start, or from the board's edge)
-
-        // the object counts only while it's on the line itself: anywhere else on the screen (another board, through a
-        // door) says nothing about this line
-        bool OnLine(Vector2 p, out float along)
-        {
-            var d = p - from;
-            along = Vector2.Dot(d, dir);
-            float off = Mathf.Abs(Vector2.Dot(d, new Vector2(-dir.y, dir.x)));
-            return off <= reach && along >= -reach && along <= length + reach;
-        }
-
-        float PassedAt(float along) => Mathf.Clamp(start ? along : length - along, 0f, length);
-
-        // during play: what the object has passed goes, and stays gone (erasing only moves forward)
-        public void Advance(Vector2 objectPos)
-        {
-            if (!OnLine(objectPos, out var along)) return;
-            float p = PassedAt(along);
-            if (p <= passed) return;
-            passed = p;
-            Apply();
-        }
-
-        // during undo's rewind: the line follows the object back, filling in behind it
-        public void Follow(Vector2 objectPos)
-        {
-            if (!OnLine(objectPos, out var along)) return;
-            passed = PassedAt(along);
-            Apply();
-        }
-
-        // as it looks with the object at objectPos; off the line, a start line counts as passed (the object has left
-        // it for the board) and a ring line as not reached yet
-        public void SetFor(Vector2 objectPos)
-        {
-            passed = OnLine(objectPos, out var along) ? PassedAt(along) : start ? length : 0f;
-            Apply();
-        }
-
-        public void Restore()
-        {
-            passed = 0f;
-            Apply();
-        }
-
-        // the part not passed yet shows: past the object on a start line, between the ring and the object on a ring line
-        void Apply()
-        {
-            foreach (var (dot, t) in dots) dot.SetActive(start ? t > passed : t < length - passed);
-            if (bar != null) SetBar(start ? passed : 0f, start ? length : length - passed);
-        }
-
-        void SetBar(float a, float b)
-        {
-            bar.gameObject.SetActive(b - a > 0.5f);
-            bar.anchoredPosition = from + dir * ((a + b) / 2f);
-            bar.sizeDelta = Mathf.Abs(dir.x) > Mathf.Abs(dir.y) ? new Vector2(b - a, thick) : new Vector2(thick, b - a);
-        }
-    }
 
     // a new theme: each object, its ring and its dotted lines in its object's color now
     public void RepaintObjects(List<MovingObject> objects)
@@ -512,46 +432,17 @@ public partial class BoardView : MonoBehaviour
             if (o.view != null && o.view.body != null) o.view.body.color = o.spec.color;
             if (o.dest != null && o.dest.ring != null) o.dest.ring.color = o.spec.color;
             foreach (var lines in new[] { startLines, ringLines })
-                if (lines.TryGetValue(o.spec, out var line) && line != null && line.root != null)
-                    foreach (var g in line.root.GetComponentsInChildren<Graphic>(true)) { var c = o.spec.color; c.a = g.color.a; g.color = c; }
+                if (lines.TryGetValue(o.spec, out var line) && line != null)
+                    foreach (var g in line.GetComponentsInChildren<Graphic>(true)) { var c = o.spec.color; c.a = g.color.a; g.color = c; }
         }
     }
 
-    readonly Dictionary<ObjectSpec, EndLine> startLines = new Dictionary<ObjectSpec, EndLine>();
-    readonly Dictionary<ObjectSpec, EndLine> ringLines = new Dictionary<ObjectSpec, EndLine>();
+    readonly Dictionary<ObjectSpec, GameObject> startLines = new Dictionary<ObjectSpec, GameObject>();
+    readonly Dictionary<ObjectSpec, GameObject> ringLines = new Dictionary<ObjectSpec, GameObject>();
 
-    // each object's lines for where it is now: a start line while the object waits at its start, a ring line until
-    // it's delivered (whole again when shown: undo brings them back). with Keep Start Line / Keep Ring Line on, always
-    void ShowEndLines(List<MovingObject> objects)
-    {
-        foreach (var o in objects)
-        {
-            bool atStart = !o.completed && o.pos == o.spec.start;
-            Show(startLines, o.spec, keepStartLine || atStart);
-            Show(ringLines, o.spec, keepRingLine || !o.completed);
-        }
-    }
-
-    static void Show(Dictionary<ObjectSpec, EndLine> lines, ObjectSpec spec, bool on)
-    {
-        if (!lines.TryGetValue(spec, out var line) || line == null) return;
-        if (on) line.Restore();
-        line.root.SetActive(on);
-    }
-
-    // while an object slides: the lines it doesn't keep are erased as it passes over them
-    void EraseUnder(MovingObject o) => ForLines(o, line => line.Advance(o.view.Rect.anchoredPosition));
-
-    // the lines of o that get erased (Keep Start Line / Keep Ring Line off) and are showing
-    void ForLines(MovingObject o, Action<EndLine> act)
-    {
-        if (!keepStartLine && startLines.TryGetValue(o.spec, out var s) && s != null && s.root.activeSelf) act(s);
-        if (!keepRingLine && ringLines.TryGetValue(o.spec, out var r) && r != null && r.root.activeSelf) act(r);
-    }
-
-    // dots (or one bar) from `from` to `to` (board positions), the last one touching `to`, grouped under one object;
-    // null when it would be too short to draw. start: a start line (see EndLine)
-    EndLine DottedLine(Vector2 from, Vector2 to, Color objectColor, bool start)
+    // dots from `from` to `to` (board positions), the last one touching `to`, grouped under one object; null when it would
+    // be too short to draw
+    GameObject DottedLine(Vector2 from, Vector2 to, Color objectColor)
     {
         float dot = CellSize * endLineDotSize, step = dot + CellSize * endLineGap;
         float length = Vector2.Distance(from, to);
@@ -562,29 +453,16 @@ public partial class BoardView : MonoBehaviour
         root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
         root.anchoredPosition = Vector2.zero;
         var dir = (to - from) / length;
-        // a solid line reaches the square's visible edge (the squares are drawn CellGap smaller than the grid, so
-        // that's half of it further in), so it joins the square. dots stop at the grid line, keeping that small gap
-        if (!endLineDotted) length += CellGap / 2f;
-        var line = new EndLine { root = group, from = from, dir = dir, length = length, thick = dot, reach = CellSize * 0.5f, start = start };
         var color = objectColor; // the object's own color
         color.a *= endLineOpacity;
-        if (!endLineDotted) // one bar from the start or ring to the board's edge
-        {
-            var bar = UIBuilder.NewImage("Bar", root, color);
-            bar.rectTransform.anchorMin = bar.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
-            line.bar = bar.rectTransform;
-            line.Restore();
-            return line;
-        }
         for (float t = length - dot / 2f; t >= dot / 2f; t -= step) // from the board's edge back toward the start or ring
         {
             var img = UIBuilder.NewImage("Dot", root, color);
             img.rectTransform.anchorMin = img.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             img.rectTransform.sizeDelta = Vector2.one * dot;
             img.rectTransform.anchoredPosition = from + dir * t;
-            line.dots.Add((img.gameObject, t));
         }
-        return line;
+        return group;
     }
 
     // board position relative to the board's center of a grid coordinate (columns and rows from LayOutGrid)
@@ -798,7 +676,6 @@ public partial class BoardView : MonoBehaviour
     // several spread each group out along its edge
     public void LayoutWaitingObjects(List<MovingObject> objects)
     {
-        ShowEndLines(objects);
         var groups = objects.Where(o => !o.completed)
             .GroupBy(o => Vector2Int.RoundToInt(WaitPos(o) * 2f / CellSize));
         foreach (var group in groups)
@@ -828,11 +705,9 @@ public partial class BoardView : MonoBehaviour
         for (float t = 0; t < seconds; t += Time.deltaTime)
         {
             o.view.Rect.anchoredPosition = Vector2.Lerp(start, target, t / seconds);
-            EraseUnder(o);
             yield return null;
         }
         o.view.Rect.anchoredPosition = target;
-        EraseUnder(o);
     }
 
     // the object shrinks into one door and grows out of its partner
@@ -1170,7 +1045,6 @@ public partial class BoardView : MonoBehaviour
         supplyDone = done;
         if (!undoing) { FinishUndo(); return; }
         undoing = false;
-        rewinding.Clear();
         undoFinals.Clear();
         greyedForRewind.Clear();
         var rewind = pendingRewind;
@@ -1187,8 +1061,6 @@ public partial class BoardView : MonoBehaviour
             o.view.gameObject.SetActive(before.shown);
             o.dest.SetDelivered(!before.shown);
             o.view.SetBlocked(before.blocked);
-            rewinding[rt] = o;
-            ForLines(o, line => line.SetFor(before.pos)); // its lines as they looked
         }
         beforeUndo = null;
         if (rewind != null)
@@ -1204,15 +1076,6 @@ public partial class BoardView : MonoBehaviour
             if (!rewind.partial && Cells[rewind.placedAt.x, rewind.placedAt.y] is Cell placedCell) TileGoes(placedCell, rewind.placed);
         }
         undoAnim = StartCoroutine(UndoRoutine(rewind));
-    }
-
-    // the objects being rewound, by their view, so their lines can be redrawn as they move back
-    readonly Dictionary<RectTransform, MovingObject> rewinding = new Dictionary<RectTransform, MovingObject>();
-
-    // the eraser in reverse: the lines show again behind the object as it retraces its moves
-    void Redraw(MovingObject o)
-    {
-        if (o != null) ForLines(o, line => line.Follow(o.view.Rect.anchoredPosition));
     }
 
     // the steps to play back, with laps repeated back to back kept once: an object looping round the same way (the
@@ -1284,7 +1147,6 @@ public partial class BoardView : MonoBehaviour
                         float half = teleportSeconds / 2f / rewindSpeed;
                         for (float t = 0; t < half; t += Time.unscaledDeltaTime) { rt.localScale = Vector3.one * (1f - t / half); yield return null; }
                         rt.anchoredPosition = step.from;
-                        Redraw(o);
                         for (float t = 0; t < half; t += Time.unscaledDeltaTime) { rt.localScale = Vector3.one * (t / half); yield return null; }
                         rt.localScale = Vector3.one;
                         break;
@@ -1299,11 +1161,9 @@ public partial class BoardView : MonoBehaviour
                         for (float t = 0; t < seconds; t += Time.unscaledDeltaTime)
                         {
                             rt.anchoredPosition = Vector2.Lerp(start, step.from, t / seconds);
-                            Redraw(o);
                             yield return null;
                         }
                         rt.anchoredPosition = step.from;
-                        Redraw(o);
                         break;
                     }
                 }
@@ -1387,8 +1247,6 @@ public partial class BoardView : MonoBehaviour
         if (undoAnim != null) { StopCoroutine(undoAnim); undoAnim = null; }
         PlaceFinals();
         undoFinals.Clear();
-        foreach (var o in rewinding.Values) ForLines(o, line => line.SetFor(o.view.Rect.anchoredPosition)); // as they are for where each ended up
-        rewinding.Clear();
         foreach (var trip in trips)
         {
             if (trip.standIn != null) Destroy(trip.standIn);
