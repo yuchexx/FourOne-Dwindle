@@ -48,6 +48,8 @@ public class LevelPopup : MonoBehaviour
     }
 
     const float Cell = 90f, Gap = 46f, Run = 1.6f, Pause = 0.5f;
+    const float StopRun = 2.6f; // a run with a stop for arrows
+    static bool HasStops(Demo d) => d.choices != null || (d.turns != null && d.turns.Exists(tu => tu.choices != null));
     readonly List<(Demo d, RectTransform root, List<ObjectView> objs, List<List<DestinationView>> rings)> demos = new();
     // a demo board's frame: the board color
     static Color PopupBoard => UIPalette.Current.boardFrame;
@@ -177,11 +179,39 @@ public class LevelPopup : MonoBehaviour
             int first = int.MaxValue; foreach (var g in groups) first = Mathf.Min(first, g.GetSiblingIndex());
             if (first != int.MaxValue && boardRt.GetSiblingIndex() > first) boardRt.SetSiblingIndex(first); // behind the demos
         }
+        if (key == "doors" && any && keyClusters == null) // the keys: W A S D left of the board, arrow keys right of it
+        {
+            float half = all2.width / 2f, x = (half + lay.panel.x / 2f) / 2f; // halfway between the board's side and the card's
+            var cap = UIPalette.Current.accent;
+            keyClusters = new[]
+            {
+                KeysPicture.Make(panelRt, new Vector2(lay.demos.x + x, all2.center.y), true, KeyCap, cap, UIPalette.WhiteOn(cap), ObjectColors.Blue),
+                KeysPicture.Make(panelRt, new Vector2(lay.demos.x - x, all2.center.y), false, KeyCap, cap, UIPalette.WhiteOn(cap), ObjectColors.Blue),
+            };
+        }
         // every caption at one height, just under the board
         for (int i = 0; i < groups.Count && i < list.Count; i++)
             if (list[i].captionRt != null) list[i].captionRt.anchoredPosition = new Vector2(0f, (any ? all2.yMin : 0f) - groups[i].anchoredPosition.y - 22f) + lay.caption;
     }
     RectTransform boardRt;
+
+    // the doors pop-up's keys; the picked way's key lights up as the demo's arrow does (in the Continue button's color)
+    const float KeyCap = 34f;
+    KeysPicture.Cluster[] keyClusters;
+    Dir? litWay;
+    void PaintKeys()
+    {
+        if (keyClusters == null) return;
+        var p = UIPalette.Current;
+        Color cap = p.accent, lit = UIPalette.LightVersion ? p.Get(UIPalette.Role.MainButton) : p.contrastColor;
+        foreach (var c in keyClusters)
+            foreach (var kv in c.keys)
+            {
+                bool on = litWay == kv.Key;
+                kv.Value.color = on ? lit : cap;
+                c.marks[kv.Key].color = on ? UIPalette.BestText(lit) : UIPalette.WhiteOn(cap);
+            }
+    }
 
     void Close()
     {
@@ -245,7 +275,7 @@ public class LevelPopup : MonoBehaviour
                 d.runs.Add(new[] { new[] { V(-0.5f, 0), V(0, 0), V(0.5f, 0), V(1, 1.5f), V(1, 2), V(1, 2.5f) } }); // Blue: into B, out of the middle B, picks up
                 d.turns.Add(new Turn { jumpAt = 2, stopAt = 3, choiceAt = V(1, 1.5f), choices = new[] { Dir.N, Dir.S }, chosen = Dir.N, door = "B" });
                 list.Add(d);
-                return ("Doors", "Go in a door, and come out of the one with the same symbol.\nOn the board's edge, there's one way out.\nBetween two squares, pick a way.\n+50 for going through.", list);
+                return ("Doors", "Go in a door, and come out of the one with the same symbol.\nOn the board's edge, there's one way out.\nBetween two squares, pick a way (click or use the keys).\n+50 for going through.", list);
             }
             case "teleport":
                 return ("Doors across boards", "Doors with the same symbol are linked, even on different boards:\ngo in one, and you come out of the other.\nNot every door helps. Trace the roads first, or try it and undo.", list);
@@ -438,12 +468,20 @@ public class LevelPopup : MonoBehaviour
 
     void Update()
     {
+        litWay = null; // set by AlongWithStop while a picked arrow shows
+        UpdateDemos();
+        PaintKeys();
+    }
+
+    void UpdateDemos()
+    {
         float t = Time.unscaledTime - started;
         foreach (var (d, _, objs, rings) in demos)
         {
             if (d.runs.Count == 0) continue;
-            int run = (int)(t / (Run + Pause)) % d.runs.Count;
-            float k = Mathf.Clamp01((t % (Run + Pause)) / Run);
+            float len = HasStops(d) ? StopRun : Run; // a demo whose object stops for arrows runs longer, so the pick shows
+            int run = (int)(t / (len + Pause)) % d.runs.Count;
+            float k = Mathf.Clamp01((t % (len + Pause)) / len);
             var paths = d.runs[run];
             if (d.runTiles != null && d.view != null && run != d.shownRun && run < d.runTiles.Length) { d.view.Show(d.runTiles[run], d.tileColor); d.shownRun = run; } // the tile turns with each run
             for (int r = 0; r < rings.Count; r++)
@@ -472,20 +510,21 @@ public class LevelPopup : MonoBehaviour
         }
     }
 
-    // to the middle (40%), a stop with the arrows (30%: the picked one lights up halfway), then on (30%)
+    // to the middle (30%), a stop with the arrows (45%: the picked one lights up after a third of it), then on (25%)
     (Vector2, Dir, bool) AlongWithStop(Demo d, Vector2[] path, float k)
     {
         float total = 0f; for (int i = 1; i < path.Length; i++) total += Seg(d, path, i);
         float toMiddle = 0f; for (int i = 1; i <= Mathf.Min(d.stopAt, path.Length - 1); i++) toMiddle += Seg(d, path, i); // to the stop (a + or T's middle, or a door)
-        bool stopped = k >= 0.4f && k < 0.7f;
+        bool stopped = k >= 0.3f && k < 0.75f;
         foreach (var (dir, rt, ar) in d.arrows)
         {
             if (ar >= 0 && ar != d.curRun) continue; // another run's arrows
             rt.gameObject.SetActive(stopped);
-            rt.localScale = Vector3.one * (dir == d.chosen && k >= 0.55f ? 1.25f : 1f); // the picked one, as if pressed
+            rt.localScale = Vector3.one * (dir == d.chosen && k >= 0.45f ? 1.25f : 1f); // the picked one, as if pressed
         }
+        if (stopped && k >= 0.45f) litWay = d.chosen; // its key too (PaintKeys)
         if (d.cellBg != null) d.cellBg.color = stopped ? d.highlight : d.cellColor;
-        float go = k < 0.4f ? k / 0.4f * toMiddle : k < 0.7f ? toMiddle : toMiddle + (k - 0.7f) / 0.3f * (total - toMiddle);
+        float go = k < 0.3f ? k / 0.3f * toMiddle : k < 0.75f ? toMiddle : toMiddle + (k - 0.75f) / 0.25f * (total - toMiddle);
         if (stopped && d.jumpAt == d.stopAt - 1) go += 0.001f; // a stop right after a door: just out of it, so it shows while the arrows ask (as in a level)
         return Along(d, path, total > 0f ? go / total : 1f);
     }

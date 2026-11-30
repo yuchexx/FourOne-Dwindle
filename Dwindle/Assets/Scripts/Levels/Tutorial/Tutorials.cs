@@ -16,7 +16,6 @@ public class TutorialStep
     public Func<RectTransform>[] bubbleBy; // the bubble goes next to these only, not all the frames (see Target)
     public bool stayPut; // the bubble stays where its side (by Bubble By) puts it, even over the frames: not moved as they change (e.g. cycling door pairs)
     public Func<RectTransform>[] centerOn; // the bubble centred left to right on these (e.g. between two objects); null = as its side puts it
-    public bool noFrames; // the targets stay undimmed but get no frames (e.g. doors shown by their own highlight)
     public float delay;          // seconds to wait before the step shows; nothing can be clicked meanwhile
     public float bubbleWidth;    // 0 = as wide as its text, up to the Bubble Width in TutorialController's Style; below 0 = no limit (one line)
     public string buttonText;    // the Next button's label; null = "Next"

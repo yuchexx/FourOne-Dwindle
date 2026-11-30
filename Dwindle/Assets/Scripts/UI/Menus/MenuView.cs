@@ -81,6 +81,39 @@ public class MenuView : MonoBehaviour
             AddHover(tab.button);
             if (tab.subTabs != null) foreach (var b in tab.subTabs.GetComponentsInChildren<Button>(true)) AddHover(b);
         }
+        FillTabGaps();
+    }
+
+    // the gaps between the Rules tabs take clicks (and do nothing), so a click between two tabs doesn't land on what's
+    // behind them and close Rules: one see-through button behind the whole tab column
+    void FillTabGaps()
+    {
+        if (rulesTabs.Length == 0 || rulesTabs[0].button == null) return;
+        var parent = (RectTransform)rulesTabs[0].button.transform.parent;
+        bool any = false; Vector2 min = default, max = default;
+        var corners = new Vector3[4];
+        foreach (var tab in rulesTabs)
+        {
+            if (tab.button == null || tab.button.transform.parent != parent) continue;
+            ((RectTransform)tab.button.transform).GetWorldCorners(corners);
+            foreach (var c in corners)
+            {
+                Vector2 p = parent.InverseTransformPoint(c);
+                min = any ? Vector2.Min(min, p) : p; max = any ? Vector2.Max(max, p) : p; any = true;
+            }
+        }
+        if (!any) return;
+        var filler = UIBuilder.NewImage("TabGaps", parent, Color.clear);
+        filler.raycastTarget = true;
+        var rt = filler.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = max - min;
+        rt.localPosition = (min + max) / 2f;
+        int first = int.MaxValue; foreach (var tab in rulesTabs) if (tab.button != null && tab.button.transform.parent == parent) first = Mathf.Min(first, tab.button.transform.GetSiblingIndex());
+        rt.SetSiblingIndex(first); // behind the tabs
+        var b = filler.gameObject.AddComponent<Button>(); // takes the click, does nothing
+        b.transition = Selectable.Transition.None;
+        b.navigation = new Navigation { mode = Navigation.Mode.None };
     }
 
     static void AddHover(Button b) { if (b != null && b.GetComponent<ButtonHover>() == null) b.gameObject.AddComponent<ButtonHover>(); }

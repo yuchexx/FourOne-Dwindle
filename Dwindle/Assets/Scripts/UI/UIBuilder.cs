@@ -103,6 +103,18 @@ public static class UIBuilder
         return native;
     }
 
+    // a click on its middle would reach it now: nothing (a pop-up, the pause screen, a guide's dim) covers it. for keys
+    // that press a button (the arrow keys), so they only work when a click would
+    public static bool Clickable(Graphic g)
+    {
+        var events = UnityEngine.EventSystems.EventSystem.current;
+        if (g == null || !g.isActiveAndEnabled || events == null || g.canvas == null) return false;
+        var cam = g.canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : g.canvas.worldCamera;
+        var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+        events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events) { position = RectTransformUtility.WorldToScreenPoint(cam, g.rectTransform.position) }, hits);
+        return hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(g.transform);
+    }
+
     // the board's circle: an object with only its body showing
     public static ObjectView Circle(ObjectView prefab, Transform parent, Color color, float size)
     {

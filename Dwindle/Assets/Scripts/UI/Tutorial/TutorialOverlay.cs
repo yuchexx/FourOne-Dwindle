@@ -555,7 +555,7 @@ public class TutorialOverlay : MonoBehaviour
         // each hole's frame sits on the dim, just outside the hole, so it covers nothing in the hole
         float w = Mathf.Max(0f, style.frameWidth);
         int f = 0;
-        if (w > 0 && !step.noFrames)
+        if (w > 0)
             foreach (var h in holes)
             {
                 // one rounded outline per box (whole units, so every side draws the same width)
@@ -871,7 +871,8 @@ public class TutorialOverlay : MonoBehaviour
 
 
     // words marked <link="badge">…</link> in a step's text get an accent rectangle behind them (the word itself white),
-    // like the board's number badges: TMP's own <mark> only tints over the text, it can't fill behind it
+    // like the board's number badges, and <link="hint">…</link> one in the hinted arrow's pulse color. TMP's own <mark>
+    // only tints over the text, it can't fill behind it
     RectTransform picture; // the step's picture, if any (TutorialStep.drawPicture)
     readonly List<Image> wordBadges = new();
     readonly List<StarGraphic> wordStars = new(); // words marked <link="pstar"> are drawn as the purple star
@@ -879,7 +880,7 @@ public class TutorialOverlay : MonoBehaviour
     void PlaceWordBadges()
     {
         int used = 0, stars = 0;
-        if (text != null && text.gameObject.activeInHierarchy && (text.text.Contains("<link=\"badge\">") || text.text.Contains("<link=\"pstar\">")))
+        if (text != null && text.gameObject.activeInHierarchy && (text.text.Contains("<link=\"badge\">") || text.text.Contains("<link=\"pstar\">") || text.text.Contains("<link=\"hint\">")))
         {
             text.ForceMeshUpdate();
             var info = text.textInfo;
@@ -887,7 +888,7 @@ public class TutorialOverlay : MonoBehaviour
             {
                 var link = info.linkInfo[li];
                 string id = link.GetLinkID();
-                if ((id != "badge" && id != "pstar") || link.linkTextLength == 0) continue;
+                if ((id != "badge" && id != "pstar" && id != "hint") || link.linkTextLength == 0) continue;
                 Vector2 min = new Vector2(float.MaxValue, 0f), max = new Vector2(float.MinValue, 0f);
                 int first = link.linkTextfirstCharacterIndex;
                 for (int c = first; c < first + link.linkTextLength && c < info.characterCount; c++)
@@ -929,17 +930,33 @@ public class TutorialOverlay : MonoBehaviour
                     srt.localPosition = (smin + smax) / 2f + new Vector3((k - 1) * side, 0f, 0f); // left, middle, right
                 }
                 if (id == "pstar") continue;
-                while (wordBadges.Count <= used) wordBadges.Add(MakeImage("WordBadge", (RectTransform)text.transform.parent, raycast: false));
-                var b = wordBadges[used++];
-                b.gameObject.SetActive(true);
-                b.color = UIPalette.EnsureContrast(UIPalette.ShadeTheme, NextTextColor, 4.5f); // light enough for the dark text on it, any theme
-                var brt = b.rectTransform;
-                if (brt.GetSiblingIndex() > text.transform.GetSiblingIndex()) brt.SetSiblingIndex(text.transform.GetSiblingIndex()); // just behind the text (moved only when in front: setting it every frame swapped it with the text each time, so it flickered)
-                Vector3 pmin = brt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(min.x - 5f, min.y, 0f)));
-                Vector3 pmax = brt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(max.x + 5f, max.y, 0f)));
-                brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
-                brt.sizeDelta = new Vector2(pmax.x - pmin.x, pmax.y - pmin.y);
-                brt.localPosition = (pmin + pmax) / 2f;
+                // one box per line the word sits on (a word that wraps gets a box on each line, not one across both)
+                int lastLine = -1; float lx0 = 0f, lx1 = 0f;
+                for (int c = first; c <= first + link.linkTextLength && c <= info.characterCount; c++)
+                {
+                    bool end = c == first + link.linkTextLength || c == info.characterCount;
+                    var ch = end ? default : info.characterInfo[c];
+                    if (!end && !ch.isVisible) continue;
+                    if (lastLine >= 0 && (end || ch.lineNumber != lastLine)) // the line before is done: its box
+                    {
+                        var ln = info.lineInfo[lastLine];
+                        while (wordBadges.Count <= used) wordBadges.Add(MakeImage("WordBadge", (RectTransform)text.transform.parent, raycast: false));
+                        var b = wordBadges[used++];
+                        b.gameObject.SetActive(true);
+                        b.color = id == "hint" ? UIPalette.Current.HintArrow : UIPalette.EnsureContrast(UIPalette.ShadeTheme, NextTextColor, 4.5f); // "hint": the hinted arrow's pulse color; else light enough for the dark text on it, any theme
+                        var brt = b.rectTransform;
+                        if (brt.GetSiblingIndex() > text.transform.GetSiblingIndex()) brt.SetSiblingIndex(text.transform.GetSiblingIndex()); // just behind the text (moved only when in front: setting it every frame swapped it with the text each time, so it flickered)
+                        Vector3 pmin = brt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(lx0 - 5f, ln.descender, 0f)));
+                        Vector3 pmax = brt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(lx1 + 5f, ln.ascender, 0f)));
+                        brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
+                        brt.sizeDelta = new Vector2(pmax.x - pmin.x, pmax.y - pmin.y);
+                        brt.localPosition = (pmin + pmax) / 2f;
+                        lastLine = -1;
+                    }
+                    if (end) break;
+                    if (lastLine < 0) { lastLine = ch.lineNumber; lx0 = ch.bottomLeft.x; lx1 = ch.topRight.x; }
+                    else { lx0 = Mathf.Min(lx0, ch.bottomLeft.x); lx1 = Mathf.Max(lx1, ch.topRight.x); }
+                }
             }
         }
         for (int i = used; i < wordBadges.Count; i++) wordBadges[i].gameObject.SetActive(false);

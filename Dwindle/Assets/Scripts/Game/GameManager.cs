@@ -139,6 +139,7 @@ public partial class GameManager : MonoBehaviour
         roundSnapshot = null;
         asking = null; roundMarks = null; // show tile breaks
         endWindowHeld = false; // for the tutorial: a held end window never outlives its level
+        arrowKeysShown = false; // Level 3's arrow keys step: once per run
         SetPauseUsable(true);
         levelEndHeld = false;  // for the tutorial: nor a held level end (GameManager.Tutorial.cs)
         earnedFlashHeld = earnedFlashOwed = false; // for the tutorial: nor a held earned flash (GameManager.Tutorial.cs)

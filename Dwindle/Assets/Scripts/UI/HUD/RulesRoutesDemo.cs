@@ -46,15 +46,21 @@ public sealed class RulesRoutesDemo : MonoBehaviour
                 BuildDoors(root);
                 break;
         }
-        string caption = kind == RouteKind.Junction ? "Choose a direction."
+        string caption = kind == RouteKind.Junction ? "Choose a direction: click an arrow, or use the keys."
             : kind == RouteKind.Bridge ? "Cross straight through without connecting paths."
-            : "Teleport through a matching door,<br>then choose a direction.";
+            : "Teleport through a matching door,<br>then click an arrow or use the keys.";
         // Center the text block between the mini-tabs (bottom: 246) and each board panel.
         float boardTop = kind == RouteKind.Junction ? 160f : kind == RouteKind.Bridge ? 166f : 141f;
         float captionY = (246f + boardTop) * .5f;
         RulesDemoUI.Label("Route caption", transform,
             new Vector2(0, captionY),
             new Vector2(930, 60), caption, 24, font, TextAlignmentOptions.Center);
+        if (kind == RouteKind.Doors) // the keys either side of the caption, W A S D left (the boards fill the width below)
+        {
+            const float key = 30f, side = 290f;
+            arrowKeys = KeysPicture.Make(transform, new Vector2(side, captionY), true, key, RulesDemoUI.TileFill, RulesDemoUI.Path, RulesDemoUI.Red, font);
+            letterKeys = KeysPicture.Make(transform, new Vector2(-side, captionY), false, key, RulesDemoUI.TileFill, RulesDemoUI.Path, RulesDemoUI.Red, font);
+        }
     }
 
     void OnEnable()
@@ -97,6 +103,24 @@ public sealed class RulesRoutesDemo : MonoBehaviour
         RulesDemoUI.Actor("Down choice", choices, new Vector2(0, -offset), Green, size, Dir.S);
         selection = RulesDemoUI.Ring("Selected direction", choices, new Vector2(0, -offset), RulesDemoUI.Gold, size * 1.25f).rectTransform;
         cursor = RulesDemoUI.Cursor("Direction cursor", root, new Vector2(170, -70));
+        // the keys: W A S D left of the board, the arrow keys right of it; down lights up as the demo picks down
+        const float key = 44f, side = 215f + (450f - 215f) / 2f; // halfway between the board's edge and the demo's
+        arrowKeys = KeysPicture.Make(root, new Vector2(side, 0), true, key, RulesDemoUI.TileFill, RulesDemoUI.Path, Green, font);
+        letterKeys = KeysPicture.Make(root, new Vector2(-side, 0), false, key, RulesDemoUI.TileFill, RulesDemoUI.Path, Green, font);
+    }
+    KeysPicture.Cluster arrowKeys, letterKeys;
+
+    // the picked way's keys while the demo picks it (the yellow of the selection ring), the rest as squares; every frame,
+    // so the keys follow a theme change too
+    void LightKeys(Dir? way)
+    {
+        foreach (var c in new[] { arrowKeys, letterKeys })
+        {
+            if (c == null) continue;
+            foreach (var kv in c.keys) kv.Value.color = kv.Key == way ? RulesDemoUI.Gold : RulesDemoUI.TileFill;
+            foreach (var g in c.marks.Values) g.color = RulesDemoUI.Path;
+            c.body.color = kind == RouteKind.Doors ? RulesDemoUI.Red : Green; // the demo's object
+        }
     }
 
     void BuildBridge(RectTransform root)
@@ -178,21 +202,23 @@ public sealed class RulesRoutesDemo : MonoBehaviour
 
     void RenderJunction(float elapsed)
     {
-        float time = Mathf.Repeat(elapsed, 8f);
-        bool choosing = time >= 2.5f && time < 4.8f;
-        bool selected = time >= 4.1f && time < 4.8f;
+        // the pick (the ring, the pressed cursor, the lit keys) holds 1.6 s, so it reads
+        float time = Mathf.Repeat(elapsed, 8.9f);
+        bool choosing = time >= 2.5f && time < 5.7f;
+        bool selected = time >= 4.1f && time < 5.7f;
         choices.gameObject.SetActive(choosing);
         selection.gameObject.SetActive(selected);
-        junctionFill.color = choosing ? ChoiceFill : time >= 4.8f ? RulesDemoUI.UsedFill : RulesDemoUI.TileFill;
+        junctionFill.color = choosing ? ChoiceFill : time >= 5.7f ? RulesDemoUI.UsedFill : RulesDemoUI.TileFill;
         cursor.gameObject.SetActive(choosing);
         cursor.anchoredPosition = Vector2.Lerp(new Vector2(170, -70),
             new Vector2(12, CellSize * (1f - RulesDemoUI.ChoiceOffset) - 14), Step(time, 2.8f, 4.1f));
         RulesDemoUI.Press(cursor, selected);
-        actorVisibility.alpha = time < 6.9f ? 1f : 0f;
+        LightKeys(selected ? Dir.S : null);
+        actorVisibility.alpha = time < 7.8f ? 1f : 0f;
         RulesDemoUI.Face(actor, Dir.S);
-        actor.anchoredPosition = time < 4.8f
+        actor.anchoredPosition = time < 5.7f
             ? Vector2.Lerp(new Vector2(0, Outside), new Vector2(0, CellSize), Step(time, .8f, 2.5f))
-            : Vector2.Lerp(new Vector2(0, CellSize), new Vector2(0, -Outside), Step(time, 4.8f, 6.8f));
+            : Vector2.Lerp(new Vector2(0, CellSize), new Vector2(0, -Outside), Step(time, 5.7f, 7.7f));
     }
 
     void RenderBridge(float elapsed)
@@ -206,20 +232,22 @@ public sealed class RulesRoutesDemo : MonoBehaviour
 
     void RenderDoors(float elapsed)
     {
-        float time = Mathf.Repeat(elapsed, 10f);
-        bool choosing = time >= 4.2f && time < 6.5f;
-        bool selected = time >= 5.8f && time < 6.5f;
+        // the pick holds 1.6 s, as the junction demo's
+        float time = Mathf.Repeat(elapsed, 10.9f);
+        bool choosing = time >= 4.2f && time < 7.4f;
+        bool selected = time >= 5.8f && time < 7.4f;
         choices.gameObject.SetActive(choosing);
         selection.gameObject.SetActive(selected);
         cursor.gameObject.SetActive(choosing);
         cursor.anchoredPosition = Vector2.Lerp(new Vector2(320, -100),
             new Vector2(189 + DoorCellSize * RulesDemoUI.ChoiceOffset + 12, -12), Step(time, 4.4f, 5.8f));
         RulesDemoUI.Press(cursor, selected);
-        actorVisibility.alpha = time < 3.1f || time >= 4.2f && time < 8.6f ? 1f : 0f;
+        LightKeys(selected ? Dir.E : null);
+        actorVisibility.alpha = time < 3.1f || time >= 4.2f && time < 9.5f ? 1f : 0f;
         actor.anchoredPosition = time < 4.2f
             ? Vector2.Lerp(new Vector2(-DoorOutside, 0), new Vector2(-189, 0), Step(time, .8f, 3.1f))
-            : Vector2.Lerp(new Vector2(189, 0), new Vector2(DoorOutside, 0), Step(time, 6.5f, 8.4f));
-        RulesDemoUI.Face(actor, time >= 4.2f && time < 6.5f ? Dir.N : Dir.E);
+            : Vector2.Lerp(new Vector2(189, 0), new Vector2(DoorOutside, 0), Step(time, 7.4f, 9.3f));
+        RulesDemoUI.Face(actor, time >= 4.2f && time < 7.4f ? Dir.N : Dir.E);
     }
 
     static float Step(float time, float from, float to)

@@ -287,6 +287,31 @@ public static partial class Tutorials
         };
     }
 
+    // the first arrows in Level 3 (do it): how to pick a way, the arrows framed; any pick ends it (the coach judges it)
+    public static List<TutorialStep> ArrowKeys(GameManager game, List<Dir> ways, Color objectColor)
+    {
+        var arrows = new List<Func<RectTransform>>();
+        foreach (var w in ways) arrows.Add(Target.Arrow(game, w));
+        const float key = 30f;
+        return new()
+        {
+            new TutorialStep
+            {
+                text = "Pick a way: click an arrow,\nor use the keys.",
+                pictureHeight = KeysPicture.Size(key),
+                drawPicture = box => // W A S D and the arrow keys round the object: keys in the theme color, white marks
+                {
+                    var cap = UIPalette.Current.accent;
+                    KeysPicture.Both(box, Vector2.zero, key, 36f, cap, UIPalette.WhiteOn(cap), objectColor);
+                },
+                targets = arrows.ToArray(),
+                bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = 420f, // as the hint's arrow step
+                until = () => arrows.TrueForAll(a => a() == null), // picked before it showed (it waited behind another box): it ends
+                doneWhen = a => a.kind == GameActionKind.ChooseDirection,
+            },
+        };
+    }
+
     // as Level 1's slips: a wrong arrow, or one delivered alone, is undone for the player with a red box
     // (a lone delivery's first time has the break step before it); the undo jumps back, no rewind shown
     static TutorialCoach PlusComboCoach(GameManager game) => new()
@@ -436,8 +461,7 @@ public static partial class Tutorials
             new TutorialStep
             {
                 text = "Now linked doors are on different boards.\nNot every door helps: trace and try!",
-                targets = new[] { End(0, false), End(0, true), End(1, false), End(1, true) }, // each end's bar and badge, left undimmed
-                noFrames = true, // no frames: the pair shows by its hover highlight
+                targets = new[] { End(0, false), End(0, true), End(1, false), End(1, true) }, // each end's bar and badge: one frame per door, and the pair lit as on hover
                 bubble = BubbleSide.Above, // just above the top row of squares
                 bubbleBy = TopRows(game),
                 centerOn = new[] { Target.Object(game, "Red"), Target.Ring(game, "Blue") }, // between the red start and the blue ring
@@ -552,10 +576,10 @@ public static partial class Tutorials
             }
             // the arrow, decided when the step comes up (a tile placed earlier in the guide can bring arrows up): a do-it step
             // on the real arrows when they're up; otherwise an example drawn in the box
-            Beside($"Look at the arrows at a junction, like this: one pulses in {Badge}.\nThat's the way the plan goes,\nso pick it to stay on the plan.");
+            Beside($"Look at the arrows at a junction, like this:\none pulses in the {HintWord}.\nThat's the way the plan goes,\nso pick it to stay on the plan.");
             steps[steps.Count - 1].pictureHeight = 120f;
             steps[steps.Count - 1].drawPicture = box => ArrowPicture(game, box);
-            steps[steps.Count - 1].chooseWhenShown = () => { if (board.HintedArrowRect == null) return null; Session.MarkHintGuideSeen(3); return ArrowStep(game); }; // only the real do-it counts as seen: else it comes when the arrows do
+            steps[steps.Count - 1].chooseWhenShown = () => board.HintedArrowRect != null ? ArrowStep(game) : null; // the real arrows if they're up (do it), else the example; either way the arrows are taught here, once
             const string Star = "<link=\"pstar\"><color=#00000000>MMMM</color></link>"; // drawn as the purple star itself (the letters only hold its place)
             Beside($"Using the answer gives up the {Star} on this try.\nReplay without the answer to earn the {Star}.");
             ButtonSteps(steps, hb);
@@ -667,6 +691,10 @@ public static partial class Tutorials
         }
     }
 
+    // "hint color" in a box of the hinted arrow's pulse color (TutorialOverlay draws it), its word white (black on a light
+    // one). <nobr> keeps it on one line (a box can't wrap)
+    static string HintWord => $"<link=\"hint\"><color=#{ColorUtility.ToHtmlStringRGB(UIPalette.WhiteOn(UIPalette.Current.HintArrow))}><nobr>hint color</nobr></color></link>";
+
     // the answer's arrow, on the board (do it): pick the pulsing arrow; another way is taken back to the arrows, with a note
     static TutorialStep ArrowStep(GameManager game)
     {
@@ -674,7 +702,7 @@ public static partial class Tutorials
         bool gone = false; // no arrows by the time it shows (it waited behind another guide): it ends at once
         return new TutorialStep
         {
-            text = "Look at the arrows: one pulses in <link=\"badge\"><color=#FFFFFF>accent</color></link>.\nThat's the way the plan goes,\nso pick it to stay on the plan.",
+            text = $"Look at the arrows:\none pulses in the {HintWord}.\nThat's the way the plan goes,\nso pick it to stay on the plan.",
             targets = new Func<RectTransform>[] { () => game.board.HintedArrowRect },
             bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = 420f,
             onShow = () => { way = game.board.HintedWay; gone = game.board.HintedArrowRect == null; },
@@ -684,9 +712,6 @@ public static partial class Tutorials
             wrongBackToArrows = true,
         };
     }
-
-    // the answer's arrow step on its own: the first time an arrow question comes up with the answer open
-    public static List<TutorialStep> ArrowGuide(GameManager game) => new() { ArrowStep(game) };
 
     // the example for a replay with every step placed: a ghost tile with its number (Hint color), then the same tile placed
     // right with its number filled in the accent color

@@ -105,15 +105,6 @@ public partial class GameManager
         }
     }
 
-    // the answer's arrow step, the first time arrows come up with the answer open (seen key 3): over the arrows, once
-    System.Collections.IEnumerator ArrowGuideSoon()
-    {
-        yield return null; // the arrows are made first
-        if (tutorial == null || board.HintedArrowRect == null) yield break;
-        Session.MarkHintGuideSeen(3);
-        tutorial.Play(Tutorials.ArrowGuide(this), this);
-    }
-
     // the hint guide for the stage shown now (the Hint help button), or for a stage that just opened (once, saved)
     public void ShowHintGuide() { if (hints.Stage >= 1) StartCoroutine(HintGuideSoon(hints.Stage)); }
     System.Collections.IEnumerator HintGuideSoon(int stage)

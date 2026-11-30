@@ -396,4 +396,13 @@ public partial class GameManager
     }
 
     public void ReloadLevel() => LoadLevel(levelIndex);
+
+    // Level 3's first arrows: how to pick a way (click or the keys), once per run while its guide is going
+    bool arrowKeysShown;
+    IEnumerator ArrowKeysSoon(List<Dir> ways, Color color)
+    {
+        arrowKeysShown = true;
+        yield return null; // the arrows are made first
+        if (tutorial != null && !levelOver) tutorial.Play(Tutorials.ArrowKeys(this, ways, color), this);
+    }
 }

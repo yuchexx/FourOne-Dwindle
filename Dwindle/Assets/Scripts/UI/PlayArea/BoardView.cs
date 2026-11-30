@@ -784,7 +784,13 @@ public partial class BoardView : MonoBehaviour
             relay.onExit = () => arrowHovered?.Invoke(null);
         }
 
-        while (pickedDirection == null) yield return null; // wait for a click
+        while (pickedDirection == null) // wait for a click, or an arrow key / WASD
+        {
+            var key = KeyWay();
+            if (key != null && arrowGraphics.TryGetValue(key.Value, out var g)) { if (UIBuilder.Clickable(g)) pickedDirection = key; }
+            else if (key != null && arrowGraphics.Values.Any(UIBuilder.Clickable)) ShakeArrows(o); // a way it can't go: the object and its arrows shake (not while something covers them)
+            yield return null;
+        }
         hintedArrow = null;
         StopShake(); // picked mid-shake: the object goes from where it rests
 
@@ -792,6 +798,18 @@ public partial class BoardView : MonoBehaviour
         arrowHovered?.Invoke(null);
         o.heading = pickedDirection.Value;
         arrowGraphics.Clear();
+    }
+
+    // the way an arrow key or WASD pressed this frame points (up on screen is north); null: none
+    static Dir? KeyWay()
+    {
+        var k = UnityEngine.InputSystem.Keyboard.current;
+        if (k == null) return null;
+        if (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) return Dir.N;
+        if (k.rightArrowKey.wasPressedThisFrame || k.dKey.wasPressedThisFrame) return Dir.E;
+        if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) return Dir.S;
+        if (k.leftArrowKey.wasPressedThisFrame || k.aKey.wasPressedThisFrame) return Dir.W;
+        return null;
     }
 
     public bool TryChooseDirection(Dir direction)

@@ -154,7 +154,7 @@ public partial class GameManager
             ClearRedo();
         }
 
-        if (Session.showTutorials && hints.Stage >= Hints.Stages && !Session.HintGuideSeen(3) && HintArrow(o, door) != null) StartCoroutine(ArrowGuideSoon()); // the answer's first arrow: its guide step, once
+        if (!arrowKeysShown && Session.showTutorials && level.tutorial == "PlusCombo" && tutorial != null && tutorial.GuideGoing) StartCoroutine(ArrowKeysSoon(ways, o.spec.color)); // Level 3's first arrows: how to pick (GameManager.Tutorial)
         if (door == null) yield return board.AskDirection(o, ways, HintArrow(o));
         else
         {
