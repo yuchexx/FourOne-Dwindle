@@ -179,7 +179,11 @@ public partial class GameManager
     void RepaintHints()
     {
         RecolorObjects(); // the objects turn with the theme (before the hints, which use their colors)
-        if (tutorialButton != null && tutorialButton.targetGraphic != null) tutorialButton.targetGraphic.color = UIPalette.Current.tutorial; // the Tutorial button too
+        if (tutorialButton != null && tutorialButton.targetGraphic != null) // the Tutorial button too, label included
+        {
+            tutorialButton.targetGraphic.color = UIPalette.Current.tutorial;
+            foreach (var t in tutorialButton.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.color = TutorialOverlay.NextTextColor;
+        }
         foreach (var tag in new[] { pausedTag, hintPausedTag }) if (tag != null) { tag.color = UIPalette.Current.tutorial; foreach (var t in tag.GetComponentsInChildren<TMPro.TMP_Text>(true)) t.color = TutorialOverlay.NextTextColor; } // and the PAUSED tags
         if (board != null) board.RepaintTheme(); // the board frames and placed tiles
         if (level == null || board == null || board.Cells == null || busy) return;

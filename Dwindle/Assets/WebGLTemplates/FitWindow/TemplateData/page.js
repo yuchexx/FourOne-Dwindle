@@ -11,13 +11,13 @@ var Page = (function () {
   var theme = { light: false, background: "#1C1E3B", accent: "#7C83F7", title: "#A9AEFF", start: "#F0C35A", startText: "#1C1E3B", button: "#DCDEF5", buttonText: "#1C1E3B", panel: "#2A2B52" };
   try { var saved = JSON.parse(localStorage.getItem("dwindle-page-theme")); if (saved && saved.background) theme = saved; } catch (e) {}
 
-  // page colors from the game's: light tint of the theme in Light mode, darker than the game in Dark
+  // page colors from the game's: a deep theme color in Light mode, darker than the game in Dark
   function derive(t) {
     var L = !!t.light;
     return {
       css: {
-        "--page": L ? mix("#FFFFFF", t.accent, 0.05) : mix(t.background, "#000000", 0.38),
-        "--title": t.title, "--game": t.background, "--frame": t.panel, "--diamond": t.start,
+        "--page": L ? mix(t.accent, "#000000", 0.3) : mix(t.background, "#000000", 0.38),
+        "--title": t.title, "--footer-title": L ? "#FFFFFF" : t.title, "--game": t.background, "--frame": t.panel, "--diamond": t.start,
         "--button": t.start, "--button-text": t.startText,
         "--load-text": L ? mix(t.accent, "#000000", 0.2) : mix(t.title, t.panel, 0.25),
         "--shadow": L ? mix(t.background, t.accent, 0.5) : "#0E0F24",

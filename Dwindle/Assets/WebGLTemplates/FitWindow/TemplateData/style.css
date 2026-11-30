@@ -38,4 +38,5 @@ html:-webkit-full-screen #unity-canvas { box-shadow: none }
 
 /* title: DWIN, a diamond in the Start color, DLE; outline thickens the bold to match the game */
 .title-mark, #unity-logo.title-mark, #unity-build-title.title-mark { font-weight: 700; -webkit-text-stroke: .045em currentColor; paint-order: stroke fill; letter-spacing: .09em; margin-right: -.09em; white-space: nowrap; color: var(--title) }
-.title-mark i { display: inline-block; width: .506em; height: .506em; margin: 0 .125em; vertical-align: .105em; background: var(--diamond); transform: rotate(45deg) }
+.title-mark i { display: inline-block; width: .506em; height: .506em; margin: 0 .215em 0 .125em; /* right side adds the letter spacing the browser skips after it */ vertical-align: .105em; background: var(--diamond); transform: rotate(45deg) }
+#unity-build-title.title-mark { color: var(--footer-title, var(--title)) }

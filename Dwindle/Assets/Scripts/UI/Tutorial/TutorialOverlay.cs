@@ -982,7 +982,7 @@ public class TutorialOverlay : MonoBehaviour
     }
 
     // the Next button's label, dark on the palette's Tutorial yellow; the Back button, left of Next
-    public static Color NextTextColor => UIPalette.LightVersion ? UIPalette.WhiteOn(UIPalette.Current.tutorial) : new Color(0.08f, 0.08f, 0.10f); // the Tutorial button's too (light color version: white)
+    public static Color NextTextColor => UIPalette.LightVersion ? UIPalette.WhiteOn(UIPalette.Current.tutorial) : UIPalette.Current.background; // text on the tutorial color: white in Light, the background color in Dark
     static Color BackColor => UIPalette.LightVersion ? UIPalette.Current.lightGuideButton : UIPalette.Current.tutorialInContrast ? UIPalette.GuideShade(0.20f) : UIPalette.GuideShade(UIPalette.Luminance(new Color(0.27f, 0.29f, 0.34f))); // contrast guide: its hue at darkness 0.20 (picked); else the theme color as dark as the old grey
     const float TopLeftWidth = 330f, TopLeftBelow = 85f; // the to-do box: its width, and how far under the screen's top
     public static Color BubbleButton => UIPalette.LightVersion ? UIPalette.Current.lightGuideButton : UIPalette.Current.tutorialInContrast ? UIPalette.GuideShade(0.10f) : UIPalette.GuideShade(UIPalette.Luminance(new Color(0.13f, 0.14f, 0.17f))); // contrast guide: its hue at darkness 0.10 (picked); else a dark theme color
