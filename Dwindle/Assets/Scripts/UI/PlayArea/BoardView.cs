@@ -879,7 +879,7 @@ public partial class BoardView : MonoBehaviour
     public Vector2Int? DraggingFrom => draggedFrom; // a board tile being dragged: its square
 
     [Header("Break marks (Settings: show tile breaks)")]
-    [Tooltip("The light tint over a tile that would break (its alpha: how see-through)")]
+    [Tooltip("The light tint behind a tile that would break (its alpha: how see-through)")]
     public Color breakTint = new Color(0.86f, 0.2f, 0.2f, 0.2f);
     [Tooltip("Light color version: how strong the vivid red break tint is")] [Range(0f, 1f)] public float lightBreakTint = 0.35f;
     readonly Dictionary<Vector2Int, GameObject> breakMarks = new Dictionary<Vector2Int, GameObject>();
@@ -906,13 +906,14 @@ public partial class BoardView : MonoBehaviour
     }
 
     Color BreakTint => UIPalette.LightVersion ? new Color(HudView.LightLostFlash.r, HudView.LightLostFlash.g, HudView.LightLostFlash.b, lightBreakTint) : breakTint; // (light color version: the vivid red)
-    // a light red tint over the square
+    // a light red tint on the square's background, under the tile, so the road keeps its color
     void BreakMark(Vector2Int c)
     {
         var cell = Cells[c.x, c.y];
         if (cell == null || breakMarks.ContainsKey(c)) return;
         var tint = UIBuilder.NewImage("BreakMark", cell.view.transform, BreakTint).rectTransform;
         UIBuilder.Fill(tint);
+        tint.SetAsFirstSibling(); // drawn before the tile and anything else on the square
         breakMarks[c] = tint.gameObject;
     }
 
