@@ -90,20 +90,26 @@ public class HomeWall : MonoBehaviour
         PaintBackdrop();
     }
 
+    // band layout in squares (26 across); title and buttons both Edge from the sides, drops below the band's middle
+    const float Edge = 0.73f, TitleFont = 1.66f, TitleDrop = 0.24f, ButtonsDrop = 0.26f, ButtonHeight = 1.4f, ButtonGap = 0.31f;
+    static readonly float[] ButtonWidths = { 5.4f, 2.5f, 2.5f, 2.5f }; // Start wider for "Continue: Level 12"
+
     // the title at the band's left, the buttons in a row at its right, all on the band's middle line
     void LayoutBand()
     {
         float mid = BandRows * cs * 0.5f + cs * 0.1f;
+        float row = ButtonGap * (ButtonWidths.Length - 1); foreach (var w in ButtonWidths) row += w;
+        float x = 26f - Edge - row; // where Start begins
         if (title != null)
         {
-            Anchor(title, new Vector2(0f, 0.5f)); title.sizeDelta = new Vector2(10f * cs, 2.6f * cs); title.anchoredPosition = new Vector2(1.2f * cs, mid);
-            if (title.TryGetComponent(out TMP_Text t)) { t.fontSize = 2.2f * cs; t.alignment = TextAlignmentOptions.MidlineLeft; t.enableAutoSizing = false; }
+            Anchor(title, new Vector2(0f, 0.5f)); title.sizeDelta = new Vector2((x - Edge) * cs, 2.6f * cs); title.anchoredPosition = new Vector2(Edge * cs, mid - TitleDrop * cs);
+            if (title.TryGetComponent(out TMP_Text t)) { t.fontSize = TitleFont * cs; t.alignment = TextAlignmentOptions.MidlineLeft; t.enableAutoSizing = false; }
         }
-        float[] xs = { 10.0f, 15.3f, 18.4f, 21.5f }, ws = { 5.0f, 2.8f, 2.8f, 2.8f }; // Start is wider: "Continue: Level 12" on one line
         for (int i = 0; i < buttons.Count && i < 4; i++)
         {
             var b = buttons[i];
-            Anchor(b, new Vector2(0f, 0.5f)); b.sizeDelta = new Vector2(ws[i] * cs, 1.4f * cs); b.anchoredPosition = new Vector2(xs[i] * cs, mid);
+            Anchor(b, new Vector2(0f, 0.5f)); b.sizeDelta = new Vector2(ButtonWidths[i] * cs, ButtonHeight * cs); b.anchoredPosition = new Vector2(x * cs, mid - ButtonsDrop * cs);
+            x += (ButtonWidths[i] + ButtonGap);
             var label = b.GetComponentInChildren<TMP_Text>(true);
             if (label != null) { label.enableAutoSizing = true; label.fontSizeMax = 0.5f * cs; label.fontSizeMin = 0.3f * cs; label.fontStyle = i == 0 ? FontStyles.Bold : FontStyles.Normal; label.textWrappingMode = TextWrappingModes.NoWrap; } // one line: shrinks to fit instead of wrapping
         }

@@ -49,12 +49,14 @@ public class Stage3
 
     bool FollowPlan(PlayerState st, ref int revealed)
     {
+        bool allShown = revealed >= Steps.Count; // every step shown: it stays so in a plan with more (an earned +)
         if (PlanMatcher.Reachable(level, Plan.family, Plan.order, st))
         {
             // still this plan (even with every step shown): its tiles picked again for the board (a tile it also allows
             // counts, e.g. a + for a corner; the rest from the supply left)
             var states = PlanMatcher.StepStates(level, Plan.family, Plan.order, Steps, st);
             Steps = PlanMatcher.Refit(level, Plan.family, Plan.order, Steps, states, st) ?? Steps;
+            if (allShown) revealed = Steps.Count;
             return true;
         }
         // steps left to show: another plan whose first steps are the ones shown (their numbers stay)
@@ -79,7 +81,7 @@ public class Stage3
             if (steps == null) continue;
             int last = steps.FindLastIndex(s => shownSquares.Contains(s.square));
             (Steps, Plan) = (steps, plan);
-            revealed = Mathf.Min(steps.Count, Mathf.Max(revealed, last + 1));
+            revealed = allShown ? steps.Count : Mathf.Min(steps.Count, Mathf.Max(revealed, last + 1));
             return true;
         }
         return false;

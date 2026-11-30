@@ -3,10 +3,13 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | {{{ PRODUCT_NAME }}}</title>
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <!-- tab icon: a road tile -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231C1E3B'/%3E%3Crect x='3' y='3' width='26' height='26' rx='3' fill='%23DCDEF5'/%3E%3Cpath d='M13 3h6v10h10v6H13z' fill='%23474F61'/%3E%3C/svg%3E">
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
-    <!-- the game always fits the window, so the page never scrolls (rounding could otherwise add scrollbars) -->
+    <script src="TemplateData/page.js"></script>
+    <!-- the game always fits, so no scrollbars -->
     <style>html, body { overflow: hidden; }</style>
 #if SHOW_DIAGNOSTICS
     <link rel="stylesheet" href="<<<TemplateData/diagnostics.css>>>">
@@ -20,23 +23,23 @@
     <div id="unity-container" class="unity-desktop">
       <canvas id="unity-canvas" width={{{ WIDTH }}} height={{{ HEIGHT }}} tabindex="-1"></canvas>
       <div id="unity-loading-bar">
-        <div id="unity-logo"></div>
-        <div id="unity-progress-bar-empty">
-          <div id="unity-progress-bar-full"></div>
-        </div>
+        <div id="unity-logo" class="title-mark">DWIN<i></i>DLE</div>
+        <canvas id="load-board"></canvas>
+        <div id="load-label">Loading 0%</div>
       </div>
       <div id="unity-warning"> </div>
       <div id="unity-footer">
-        <div id="unity-logo-title-footer"></div>
-        <div id="unity-fullscreen-button"></div>
+        <div id="unity-fullscreen-button">Full screen</div>
 #if SHOW_DIAGNOSTICS
         <img id="diagnostics-icon" src="TemplateData/webmemd-icon.png">
 #endif
-        <div id="unity-build-title">{{{ PRODUCT_NAME }}}</div>
+        <div id="unity-build-title" class="title-mark">DWIN<i></i>DLE</div>
       </div>
     </div>
     <script>
       var canvas = document.querySelector("#unity-canvas");
+
+      Page.init(); // colors and loading window (TemplateData/page.js)
 
       // Shows a temporary message banner/ribbon for a few seconds, or
       // a permanent error message on top of the canvas if type=='error'.
@@ -52,9 +55,9 @@
         var div = document.createElement('div');
         div.innerHTML = msg;
         warningBanner.appendChild(div);
-        if (type == 'error') div.style = 'background: red; padding: 10px;';
+        if (type == 'error') div.style = 'background: #FF7373; color: #1C1E3B; padding: 10px; border-radius: 6px;';
         else {
-          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
+          if (type == 'warning') div.style = 'background: #F2C740; color: #1C1E3B; padding: 10px; border-radius: 6px;';
           setTimeout(function() {
             warningBanner.removeChild(div);
             updateBannerVisibility();
@@ -131,21 +134,16 @@
 #endif
 
       } else {
-        // Desktop style: the game canvas at 16:9 (the layout the game is built for), as large as fits the browser
-        // window with the footer under it, and resized whenever the window changes. (Unity's Default page uses a
-        // fixed {{{ WIDTH }}}x{{{ HEIGHT }}} here, which was too big for some screens.)
-        // in full screen (see the full-screen button below) the footer and margins go and the bars are black, but the
-        // game stays 16:9, since the HUD is laid out for that shape (a 16:10 screen would crowd the supply bar)
-        var FOOTER = 38, MARGIN = 10, ASPECT = 16 / 9;
+        // desktop: the game at 16:9, as large as fits above the footer; full screen drops the footer and margins
+        var FOOTER = 38, ASPECT = 16 / 9;
         function fitCanvas() {
           var full = !!(document.fullscreenElement || document.webkitFullscreenElement);
-          var footer = full ? 0 : FOOTER, margin = full ? 0 : MARGIN;
+          var footer = full ? 0 : FOOTER, margin = full ? 0 : Math.max(24, Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.07));
           var w = window.innerWidth - 2 * margin, h = window.innerHeight - 2 * margin - footer;
-          var cw = Math.floor(Math.max(160, Math.min(w, h * ASPECT))); // whole pixels, rounded down, so it never overflows
+          var cw = Math.floor(Math.max(160, Math.min(w, h * ASPECT)));
           canvas.style.width = cw + "px";
           canvas.style.height = Math.floor(cw / ASPECT) + "px";
           document.querySelector("#unity-footer").style.display = full ? "none" : "";
-          document.body.style.background = full ? "#000000" : "";
         }
         window.addEventListener("resize", fitCanvas);
         document.addEventListener("fullscreenchange", fitCanvas);
@@ -153,8 +151,7 @@
         fitCanvas();
       }
 
-      // the whole page goes full screen (not just the game, which Unity would stretch to the screen's shape), so the
-      // game keeps fitting at 16:9; Esc comes back. phones keep Unity's own full screen
+      // full screen: the whole page, so the game stays 16:9 (phones use Unity's own)
       function enterFullscreen(unityInstance) {
         var page = document.documentElement;
         if (typeof fitCanvas !== "function") unityInstance.SetFullscreen(1);
@@ -167,14 +164,15 @@
       canvas.style.background = "url('" + buildUrl + "/{{{ BACKGROUND_FILENAME.replace(/'/g, '%27') }}}') center / cover";
 #endif
       document.querySelector("#unity-loading-bar").style.display = "block";
+      showLoad(0);
 
       var script = document.createElement("script");
       script.src = loaderUrl;
       script.onload = () => {
         createUnityInstance(canvas, config, (progress) => {
-          document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
+          showLoad(progress);
               }).then((unityInstance) => {
-                document.querySelector("#unity-loading-bar").style.display = "none";
+                finishLoad(function () { document.querySelector("#unity-loading-bar").style.display = "none"; });
 #if SHOW_DIAGNOSTICS
                 document.getElementById("diagnostics-icon").onclick = () => {
                   unityDiagnostics.openDiagnosticsDiv(unityInstance.GetMetricsInfo);
