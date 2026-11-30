@@ -16,6 +16,11 @@ body { padding: 0; margin: 0 }
 body { background: var(--page, #121327); color: #fff; font-family: "Liberation Sans", Arial, Helvetica, sans-serif }
 #unity-canvas { display: block; background: var(--game); box-shadow: 0 0 0 2px var(--frame), var(--drop, 0 18px 60px #0008) }
 .unity-mobile #unity-canvas { box-shadow: none }
+/* full screen: black bars beside the 16:9 game, no frame */
+html:fullscreen body { background: #000 }
+html:-webkit-full-screen body { background: #000 }
+html:fullscreen #unity-canvas { box-shadow: none }
+html:-webkit-full-screen #unity-canvas { box-shadow: none }
 #unity-warning { background: none; padding: 0; z-index: 2 }
 
 /* loading window: set size; title, tile and label placed from its top */
@@ -31,6 +36,6 @@ body { background: var(--page, #121327); color: #fff; font-family: "Liberation S
 #unity-fullscreen-button::before { content: ""; position: absolute; left: 10px; top: 7px; width: 16px; height: 16px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E") center / contain no-repeat } /* its icon, in the label's color */
 #unity-fullscreen-button:hover { transform: translate(-2px, -2px); box-shadow: 3px 3px 0 var(--shadow) }
 
-/* title: DWIN, a diamond in the Start color, DLE (as on the title screen) */
-.title-mark, #unity-logo.title-mark, #unity-build-title.title-mark { font-weight: 700; letter-spacing: .09em; margin-right: -.09em; white-space: nowrap; color: var(--title) }
+/* title: DWIN, a diamond in the Start color, DLE; outline thickens the bold to match the game */
+.title-mark, #unity-logo.title-mark, #unity-build-title.title-mark { font-weight: 700; -webkit-text-stroke: .045em currentColor; paint-order: stroke fill; letter-spacing: .09em; margin-right: -.09em; white-space: nowrap; color: var(--title) }
 .title-mark i { display: inline-block; width: .506em; height: .506em; margin: 0 .125em; vertical-align: .105em; background: var(--diamond); transform: rotate(45deg) }
