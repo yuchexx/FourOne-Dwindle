@@ -93,7 +93,16 @@ var Page = (function () {
   function applyTheme() {
     M = derive(theme);
     for (var k in M.css) document.documentElement.style.setProperty(k, M.css[k]);
+    setIcon(theme.start);
     drawLoad();
+  }
+
+  // tab icon: the title's diamond in the Start color (a new link, so every browser picks up the change)
+  function setIcon(color) {
+    var old = document.querySelector('link[rel="icon"]'), link = document.createElement("link");
+    link.rel = "icon"; link.type = "image/svg+xml";
+    link.href = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1 31 16 16 31 1 16z' fill='" + color + "'/></svg>");
+    if (old) old.parentNode.replaceChild(link, old); else document.head.appendChild(link);
   }
 
   return {
