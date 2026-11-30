@@ -30,7 +30,7 @@ public class EndWindow : MonoBehaviour
         score.text = scoreText;
         if (note != null)
         {
-            note.text = noteText ?? "";
+            note.text = TipColored(noteText ?? "");
             note.gameObject.SetActive(!string.IsNullOrEmpty(noteText));
         }
         undoButton.gameObject.SetActive(canUndo);
@@ -38,6 +38,7 @@ public class EndWindow : MonoBehaviour
         if (wall == null) wall = PileWall.Make(panel.transform); // the pile on the floor, behind everything
         panel.SetActive(true);
         stars.Show(earned, purple, goals, animate: true); // after the window shows: the earned stars pop in one by one
+        if (note != null && note.gameObject.activeSelf) FitNote();
         MarkNext();
         PlaceContent();
         LayOutButtons();
@@ -46,6 +47,35 @@ public class EndWindow : MonoBehaviour
         raised = true;
         StartCoroutine(EnterPile());
     }
+
+    // "Tip:" in the Next button's resting color (IconHover: the palette's HUD text)
+    static string TipColored(string text) =>
+        text.StartsWith("Tip:") && UIPalette.Current != null
+            ? $"<color=#{ColorUtility.ToHtmlStringRGB(UIPalette.Current.hudText)}>Tip:</color>{text.Substring(4)}"
+            : text;
+
+    // the tip's lines evened out: a long tip widens (up to NoteMaxWidth) to stay on two lines, then the box narrows
+    // as far as it can without adding a line, so a short last line pulls the first one in
+    const float NoteMaxWidth = 960f;
+    float noteWidth = -1f; // the scene's width, the usual widest
+    void FitNote()
+    {
+        if (noteWidth < 0f) noteWidth = note.rectTransform.sizeDelta.x;
+        int allowed = Mathf.Max(2, note.text.Split('\n').Length); // its own line breaks count
+        float wide = noteWidth;
+        if (NoteLines(wide) > allowed)
+            wide = NoteLines(NoteMaxWidth) > allowed ? NoteMaxWidth : Narrowest(wide, NoteMaxWidth, allowed);
+        SetNoteWidth(Mathf.Ceil(Narrowest(0f, wide, NoteLines(wide))) + 2f);
+    }
+
+    // the narrowest width in (lo, hi] that keeps the tip within this many lines
+    float Narrowest(float lo, float hi, int lines)
+    {
+        for (int i = 0; i < 12; i++) { float m = (lo + hi) / 2f; if (NoteLines(m) > lines) lo = m; else hi = m; }
+        return hi;
+    }
+    int NoteLines(float width) { SetNoteWidth(width); note.ForceMeshUpdate(); return note.textInfo.lineCount; }
+    void SetNoteWidth(float width) { var r = note.rectTransform; r.sizeDelta = new Vector2(width, r.sizeDelta.y); }
 
     // the content (title, stars, score, tip, buttons) moved up a little over the pile; Home and the pile stay
     static readonly Vector2 ContentOffset = new Vector2(0f, 10f);

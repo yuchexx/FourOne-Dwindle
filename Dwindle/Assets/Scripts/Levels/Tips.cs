@@ -13,6 +13,8 @@ public static class Tips
     public const string Pairs = "Pairs break a junction. Bring more in together.";
     public const string PairsAndDetour = Pairs + "\n" + DetourForScore; // a pair trap and a detour, both for the target
     public const string Routing = "Plan each road so it leaves the tiles the others need.";
+    public const string Order = "A delivery breaks a tile on its road. Plan who goes first."; // no trick needed to finish
+    public const string DoorSymbols = "Each door leads to the door with the same symbol.";
     public const string FewerTiles = "Every unused tile scores. Try using fewer.";
     public const string BridgeAndDetour = "The bridge lets two roads cross.\nTake a detour. Go through a door and come back.";
 

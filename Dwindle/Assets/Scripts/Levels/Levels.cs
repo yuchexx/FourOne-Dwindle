@@ -76,7 +76,7 @@ public static partial class Levels
     // The first level: two corners and two straights to Red's ring, one straight already on the board.
     static LevelData Level1()
     {
-        var l = new LevelData { title = "Level 1", targetScore = 250, bestTiles = 3, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 1", targetScore = 250, bestTiles = 3, finishHint = "Move a tile or take it back to fix Red's road.", bestPlanHint = "Red's road needs only three tiles. Leave the fourth unused." };
         l.SetBoards((2, 2));
         l.inventory = Inv(es: 1, wn: 1, v: 2);
         l.startTiles.Add((l.At(0, 0, 1), TileType.StraightH)); // on the board at the start, free (the guide moves it down)
@@ -95,8 +95,8 @@ public static partial class Levels
     // Score 200 with 8 tiles (target).
     static LevelData Level2()
     {
-        var l = new LevelData { title = "Level 2", targetScore = 200, bestTiles = 8,
-            finishHint = "Try the edges. The supply is mostly corners.", bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 2", targetScore = 200, bestTiles = 8, finishHint = "Run both roads around the edges. The supply is mostly corners.",
+            bestPlanHint = Tips.FewerTiles };
         l.SetBoards((3, 3));
         l.inventory = Inv(es: 3, wn: 3, h: 1, v: 1);
         Obj(l, "Red", Red, 0, -1, 0, Dir.E, 0, 2, 3);
@@ -109,8 +109,8 @@ public static partial class Levels
 
     static LevelData Level3()
     {
-        var l = new LevelData { title = "Level 3", targetScore = 375, bestTiles = 3,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 3", targetScore = 375, bestTiles = 3, finishHint = "Red and Blue meet on one square. Place the + there last so they arrive together.",
+            bestPlanHint = Tips.FewerTiles };
         l.SetBoards((2, 2));
         l.inventory = Inv(cross: 1, h: 1, v: 1);
         Obj(l, "Red", Red, 0, 0, -1, Dir.N, 0, -1, 1);
@@ -126,8 +126,8 @@ public static partial class Levels
 
     static LevelData Level4()
     {
-        var l = new LevelData { title = "Level 4", targetScore = 375, bestTiles = 3,
-            finishHint = Tips.Bridge, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 4", targetScore = 375, bestTiles = 3, finishHint = "Red's and Blue's roads cross. Put the bridge where they meet.",
+            bestPlanHint = "Make Red and Blue arrive on the same move for the combo." };
         l.SetBoards((2, 2));
         l.inventory = Inv(bridge: 1, v: 1, tSWN: 1);
         Obj(l, "Red", Red, 0, -1, 1, Dir.E, 0, 1, 2);
@@ -141,8 +141,8 @@ public static partial class Levels
     // Score 475 with 7 tiles (target).
     static LevelData Level5()
     {
-        var l = new LevelData { title = "Level 5", targetScore = 475, bestTiles = 7,
-            finishHint = Tips.EarnedPlus, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 5", targetScore = 475, bestTiles = 7, finishHint = "Bring Red and Blue in together first. The + you earn is the piece Green is missing.",
+            bestPlanHint = Tips.FewerTiles };
         l.SetBoards((3, 3));
         l.inventory = Inv(ne: 2, es: 1, h: 1, v: 1, tNES: 1, tWNE: 1);
         Obj(l, "Red", Red, 0, 2, 3, Dir.S, 0, 3, 1);
@@ -169,8 +169,8 @@ public static partial class Levels
     // Score 550 with 8 tiles (target).
     static LevelData Level6()
     {
-        var l = new LevelData { title = "Level 6", targetScore = 550, bestTiles = 8,
-            finishHint = Tips.OneRoute, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 6", targetScore = 550, bestTiles = 8, finishHint = "Green crosses both other roads. Build Green's road before anyone arrives.",
+            bestPlanHint = "Bring two in together. Green can pair with Red or Blue." };
         l.SetBoards((3, 3));
         l.inventory = Inv(cross: 2, ne: 1, es: 1, sw: 2, v: 3);
         Obj(l, "Red", Red, 0, -1, 2, Dir.E, 0, 0, -1);
@@ -194,8 +194,8 @@ public static partial class Levels
     // Score 600 with 7 tiles (target).
     static LevelData Level7()
     {
-        var l = new LevelData { title = "Level 7", targetScore = 600, bestTiles = 7,
-            bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 7", targetScore = 600, bestTiles = 7, finishHint = "All three roads meet at two junctions on the right. Plan who arrives first.",
+            bestPlanHint = "All three can arrive together on the last +." };
         l.SetBoards((3, 3));
         l.inventory = Inv(cross: 2, ne: 2, es: 1, h: 1, v: 2);
         Obj(l, "Red", Red, 0, 3, 2, Dir.W, 0, 0, 3);
@@ -218,8 +218,8 @@ public static partial class Levels
     // Score 600 with 6 tiles (target).
     static LevelData Level8()
     {
-        var l = new LevelData { title = "Level 8", targetScore = 600, bestTiles = 6,
-            bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 8", targetScore = 600, bestTiles = 6, finishHint = "Three roads meet in one corner. Plan who arrives first.",
+            bestPlanHint = "All three can arrive together on the + in that corner." };
         l.SetBoards((3, 3));
         l.inventory = Inv(cross: 1, bridge: 1, h: 1, v: 2, tESW: 1, tSWN: 1);
         Obj(l, "Red", Red, 0, -1, 1, Dir.E, 0, 1, 3);
@@ -242,8 +242,8 @@ public static partial class Levels
     // Score 825 with 7 tiles (target).
     static LevelData Level9()
     {
-        var l = new LevelData { title = "Level 9", targetScore = 825, bestTiles = 7,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.TwoRoutes };
+        var l = new LevelData { title = "Level 9", targetScore = 825, bestTiles = 7, finishHint = "Deliver in two pairs. Alone, someone breaks a junction.",
+            bestPlanHint = "Finish Red's and Orange's roads before the first pair arrives." };
         l.SetBoards((3, 3));
         l.inventory = Inv(cross: 1, es: 1, wn: 1, h: 1, tNES: 1, tESW: 1, tSWN: 1, tWNE: 1);
         Obj(l, "Red", Red, 0, 3, 2, Dir.W, 0, 2, -1);
@@ -260,8 +260,8 @@ public static partial class Levels
 
     static LevelData Level10()
     {
-        var l = new LevelData { title = "Level 10", targetScore = 825, bestTiles = 8,
-            finishHint = Tips.TwoRoutes, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 10", targetScore = 825, bestTiles = 8, finishHint = "Two pairs. Build the second pair's roads first, and use the + you earn.",
+            bestPlanHint = "The best plan uses 8 of your 9 tiles." };
         l.SetBoards((3, 3));
         l.inventory = Inv(cross: 1, bridge: 1, ne: 1, sw: 1, h: 1, v: 2, tESW: 2);
         Obj(l, "Red", Red, 0, 1, -1, Dir.N, 0, -1, 0);
@@ -285,8 +285,8 @@ public static partial class Levels
     // Score 750 with 7 tiles (target).
     static LevelData Level11()
     {
-        var l = new LevelData { title = "Level 11", targetScore = 750, bestTiles = 7,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.Pairs };
+        var l = new LevelData { title = "Level 11", targetScore = 750, bestTiles = 7, finishHint = "Pairs break a junction someone still needs. Bring all four in together.",
+            bestPlanHint = "The best plan uses 7 of your 8 tiles." };
         l.SetBoards((3, 3));
         l.inventory = Inv(wn: 1, h: 1, tNES: 1, tESW: 2, tSWN: 2, tWNE: 1);
         Obj(l, "Red", Red, 0, 3, 1, Dir.W, 0, 2, -1);
@@ -300,8 +300,8 @@ public static partial class Levels
 
     static LevelData Level12()
     {
-        var l = new LevelData { title = "Level 12", targetScore = 700, bestTiles = 6,
-            finishHint = Tips.Pairs, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 12", targetScore = 700, bestTiles = 6, finishHint = "Three have to arrive together. Send the fourth in alone first.",
+            bestPlanHint = "The best plan uses 6 of your 7 tiles." };
         l.SetBoards((3, 3));
         l.inventory = Inv(cross: 1, es: 1, sw: 1, tNES: 1, tSWN: 1, tWNE: 2);
         Obj(l, "Red", Red, 0, -1, 1, Dir.E, 0, 1, 3);
@@ -318,8 +318,8 @@ public static partial class Levels
     // Score 825 with 10 tiles (target).
     static LevelData Level13()
     {
-        var l = new LevelData { title = "Level 13", targetScore = 825, bestTiles = 10,
-            finishHint = Tips.EarnedPlus, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 13", targetScore = 825, bestTiles = 10, finishHint = "Two pairs. The first pair's + is the corner Green is missing.",
+            bestPlanHint = "The best plan uses 10 of your 11 tiles." };
         // delivering everyone needs the + that delivering together earns, so the hint shows at 0 or 1 star instead
         l.SetBoards((4, 4));
         l.inventory = Inv(cross: 1, ne: 3, wn: 1, tNES: 1, tESW: 2, tSWN: 1, tWNE: 2);
@@ -338,8 +338,8 @@ public static partial class Levels
     // Score 900 with 13 tiles (target).
     static LevelData Level14()
     {
-        var l = new LevelData { title = "Level 14", targetScore = 900, bestTiles = 13,
-            bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 14", targetScore = 900, bestTiles = 13, finishHint = "Plan to deliver in two pairs. Work out which pair goes first.",
+            bestPlanHint = "Two pairs score more. Loop one object through a junction so it waits for its partner." };
         l.SetBoards((5, 4));
         l.inventory = Inv(cross: 1, ne: 1, wn: 2, h: 3, v: 1, tNES: 1, tESW: 3, tSWN: 1, tWNE: 2);
         Obj(l, "Red", Red, 0, 1, 4, Dir.S, 0, -1, 3);
@@ -353,8 +353,8 @@ public static partial class Levels
 
     static LevelData Level15()
     {
-        var l = new LevelData { title = "Level 15", targetScore = 1200, bestTiles = 12,
-            bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 15", targetScore = 1200, bestTiles = 12, finishHint = "Six roads on one small board. Plan which pair goes first.",
+            bestPlanHint = "Make three pairs. Each pair earns a +, and every tile left over scores." };
         l.SetBoards((4, 4));
         l.inventory = Inv(cross: 1, es: 2, sw: 1, wn: 1, v: 2, tNES: 2, tSWN: 3, tWNE: 1);
         Obj(l, "Red", Red, 0, -1, 3, Dir.E, 0, 2, 4);
@@ -371,7 +371,7 @@ public static partial class Levels
     // a group of 4 and a pair on a 5x5 core; 15,208 best plans (roads up to 1 square longer)
     static LevelData Level16()
     {
-        var l = new LevelData { title = "Level 16", targetScore = 1425, bestTiles = 16, bestPlanHint = Tips.MorePairsForPlus };
+        var l = new LevelData { title = "Level 16", targetScore = 1425, bestTiles = 16, finishHint = "Six roads on a big board. Plan who goes first, or a delivery breaks a road still in use.", bestPlanHint = "Nobody should arrive alone. Use the + each group earns to save your own tiles." };
         l.SetBoards((5, 5));
         l.inventory = Inv(cross: 3, es: 1, h: 5, v: 4, tNES: 1, tESW: 2, tSWN: 2, tWNE: 3);
         Obj(l, "Red", Red, 0, 2, 5, Dir.S, 0, -1, 1);
@@ -388,7 +388,7 @@ public static partial class Levels
     // 3 + 3 on a 5x5 core (centre +, ring, roads through the middle); 18,772 best plans from a search stopped early (54 road families)
     static LevelData Level17()
     {
-        var l = new LevelData { title = "Level 17", targetScore = 1350, bestTiles = 17, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 17", targetScore = 1350, bestTiles = 17, finishHint = "Every road crosses the middle. Plan who goes first so the center lasts.", bestPlanHint = "Nobody should arrive alone. Two groups of three, or three pairs, both work." };
         l.SetBoards((5, 5));
         l.inventory = Inv(cross: 3, h: 2, v: 4, tNES: 2, tESW: 4, tSWN: 2, tWNE: 4);
         Obj(l, "Red", Red, 0, 1, -1, Dir.N, 0, 3, 5);
@@ -404,8 +404,8 @@ public static partial class Levels
 
     static LevelData Level18()
     {
-        var l = new LevelData { title = "Level 18", targetScore = 375, bestTiles = 4,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 18", targetScore = 375, bestTiles = 4, finishHint = "Both objects need a door to reach their rings.",
+            bestPlanHint = "The best plan uses 4 of your 5 tiles." };
         l.SetBoards((3, 3));
         l.inventory = Inv(ne: 3, sw: 2);
         Door(l, "A", 0, 2, 0, Dir.W);
@@ -424,8 +424,8 @@ public static partial class Levels
 
     static LevelData Level19()
     {
-        var l = new LevelData { title = "Level 19", targetScore = 750, bestTiles = 6,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 19", targetScore = 750, bestTiles = 6, finishHint = "All three go through a door and arrive together.",
+            bestPlanHint = "The best plan uses 6 of your 7 tiles." };
         l.SetBoards((3, 3));
         l.inventory = Inv(ne: 1, es: 1, sw: 1, wn: 1, h: 1, tNES: 1, tESW: 1);
         Door(l, "A", 0, 2, 0, Dir.E);
@@ -442,8 +442,8 @@ public static partial class Levels
 
     static LevelData Level20()
     {
-        var l = new LevelData { title = "Level 20", targetScore = 700, bestTiles = 7,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 20", targetScore = 700, bestTiles = 7, finishHint = "Every object needs a door here.",
+            bestPlanHint = "Bring two in together. Blue can pair with Red or Green." };
         l.SetBoards((4, 3));
         l.inventory = Inv(ne: 1, sw: 1, v: 2, tESW: 1, tSWN: 2, tWNE: 1);
         Door(l, "A", 0, 3, 2, Dir.E);
@@ -462,8 +462,8 @@ public static partial class Levels
 
     static LevelData Level21()
     {
-        var l = new LevelData { title = "Level 21", targetScore = 1025, bestTiles = 8,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.OneRoute };
+        var l = new LevelData { title = "Level 21", targetScore = 1025, bestTiles = 8, finishHint = "Every object needs a door here.",
+            bestPlanHint = "Build Red's road before Green and Orange arrive." };
         l.SetBoards((4, 3));
         l.inventory = Inv(es: 1, sw: 1, h: 1, tNES: 3, tESW: 1, tSWN: 2);
         Door(l, "A", 0, 2, 1, Dir.E);
@@ -481,8 +481,8 @@ public static partial class Levels
 
     static LevelData Level22()
     {
-        var l = new LevelData { title = "Level 22", targetScore = 750, bestTiles = 9,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 22", targetScore = 750, bestTiles = 9, finishHint = "Blue and Green each go through two doors.",
+            bestPlanHint = "All three can arrive together on one T." };
         l.SetBoards((4, 4));
         l.inventory = Inv(ne: 1, sw: 3, wn: 1, h: 1, tNES: 1, tESW: 2, tWNE: 1);
         Door(l, "A", 0, 0, 3, Dir.S);
@@ -501,8 +501,8 @@ public static partial class Levels
 
     static LevelData Level23()
     {
-        var l = new LevelData { title = "Level 23", targetScore = 1025, bestTiles = 9,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 23", targetScore = 1025, bestTiles = 9, finishHint = "Blue, Green and Orange each need a door.",
+            bestPlanHint = "Two pairs score more. Orange pairs with Blue or Green." };
         l.SetBoards((4, 4));
         l.inventory = Inv(es: 2, sw: 1, h: 1, v: 1, tNES: 3, tESW: 1, tWNE: 1);
         Door(l, "A", 0, 3, 0, Dir.S);
@@ -532,8 +532,8 @@ public static partial class Levels
     // Score 700 with 7 tiles (target).
     static LevelData Level24()
     {
-        var l = new LevelData { title = "Level 24", targetScore = 700, bestTiles = 7,
-            finishHint = Tips.OneRoute, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 24", targetScore = 700, bestTiles = 7, finishHint = "Build one road before a delivery breaks it. One door pair is a decoy.",
+            bestPlanHint = "The best plan uses 7 of your 8 tiles." };
         l.SetBoards((3, 3), (3, 3));
         l.inventory = Inv(ne: 1, sw: 2, h: 1, v: 2, tNES: 1, tWNE: 1);
         Door(l, "A", 1, 2, 0, Dir.N);
@@ -553,8 +553,8 @@ public static partial class Levels
 
     static LevelData Level25()
     {
-        var l = new LevelData { title = "Level 25", targetScore = 975, bestTiles = 12,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 25", targetScore = 975, bestTiles = 12, finishHint = "Red and Orange need the doors to reach their rings.",
+            bestPlanHint = "Two pairs score more: Red with Green, Blue with Orange." };
         l.SetBoards((4, 3), (4, 3));
         l.inventory = Inv(cross: 1, ne: 2, sw: 2, wn: 1, h: 1, v: 2, tNES: 2, tWNE: 2);
         Door(l, "A", 0, 1, 0, Dir.N);
@@ -575,8 +575,8 @@ public static partial class Levels
 
     static LevelData Level26()
     {
-        var l = new LevelData { title = "Level 26", targetScore = 950, bestTiles = 13,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 26", targetScore = 950, bestTiles = 13, finishHint = "All four have to arrive together.",
+            bestPlanHint = "The best plan uses 13 of your 14 tiles." };
         l.SetBoards((3, 3), (3, 3));
         l.inventory = Inv(cross: 1, ne: 1, es: 1, sw: 1, h: 3, v: 2, tNES: 1, tESW: 2, tWNE: 2);
         Door(l, "A", 0, 0, 0, Dir.S);
@@ -609,8 +609,8 @@ public static partial class Levels
     // Score 950 with 10 tiles (target).
     static LevelData Level27()
     {
-        var l = new LevelData { title = "Level 27", targetScore = 950, bestTiles = 10,
-            bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 27", targetScore = 950, bestTiles = 10, finishHint = "Everyone crosses to the other board. Plan who arrives first.",
+            bestPlanHint = "All four can meet across the doors and arrive together." };
         l.SetBoards((3, 3), (3, 3));
         l.inventory = Inv(cross: 1, sw: 3, v: 2, tESW: 2, tSWN: 1, tWNE: 2);
         Door(l, "A", 1, 0, 1, Dir.W);
@@ -641,8 +641,8 @@ public static partial class Levels
     // Score 1025 with 10 tiles (target).
     static LevelData Level28()
     {
-        var l = new LevelData { title = "Level 28", targetScore = 1025, bestTiles = 10,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.TwoRoutes };
+        var l = new LevelData { title = "Level 28", targetScore = 1025, bestTiles = 10, finishHint = "Green's road has to leave its board and come back.",
+            bestPlanHint = "Finish Red's and Orange's roads before Blue and Green arrive." };
         l.SetBoards((3, 3), (3, 3));
         l.inventory = Inv(cross: 1, ne: 1, sw: 1, wn: 3, h: 1, v: 1, tNES: 1, tESW: 1, tWNE: 1);
         Door(l, "A", 0, 2, 0, Dir.E);
@@ -662,8 +662,8 @@ public static partial class Levels
     // Score 975 with 9 tiles (target).
     static LevelData Level29()
     {
-        var l = new LevelData { title = "Level 29", targetScore = 975, bestTiles = 9,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.Pairs };
+        var l = new LevelData { title = "Level 29", targetScore = 975, bestTiles = 9, finishHint = "Pairs break junctions. Bring Red, Green and Orange in together.",
+            bestPlanHint = "Build Blue's road early. The best plan uses 9 of 11 tiles." };
         l.SetBoards((2, 2), (2, 2), (2, 2), (2, 2));
         l.inventory = Inv(cross: 1, ne: 3, wn: 1, v: 3, tNES: 1, tESW: 1, tWNE: 1);
         Door(l, "A", 0, 0, 1, Dir.E);
@@ -697,8 +697,8 @@ public static partial class Levels
     // Score 950 with 11 tiles (target).
     static LevelData Level30()
     {
-        var l = new LevelData { title = "Level 30", targetScore = 950, bestTiles = 11,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.FewerTiles };
+        var l = new LevelData { title = "Level 30", targetScore = 950, bestTiles = 11, finishHint = "All four have to meet and arrive together.",
+            bestPlanHint = "The best plan uses 11 of your 12 tiles." };
         l.SetBoards((2, 2), (2, 2), (2, 2), (2, 2));
         l.inventory = Inv(cross: 1, sw: 3, wn: 2, h: 2, tNES: 3, tSWN: 1);
         Door(l, "A", 1, 1, 1, Dir.N);
@@ -720,8 +720,8 @@ public static partial class Levels
     // Score 1025 with 13 tiles (target).
     static LevelData Level31()
     {
-        var l = new LevelData { title = "Level 31", targetScore = 1025, bestTiles = 13,
-            finishHint = Tips.TogetherToFinish, bestPlanHint = Tips.PairsAndDetour };
+        var l = new LevelData { title = "Level 31", targetScore = 1025, bestTiles = 13, finishHint = "Pairs fall short. All four arrive together on the + you're given.",
+            bestPlanHint = "Send one road out through a door and back: it scores +50." };
         l.SetBoards((5, 4), (5, 4));
         l.inventory = Inv(cross: 1, ne: 2, es: 1, sw: 3, wn: 1, v: 1, tNES: 1, tESW: 2, tSWN: 1, tWNE: 2);
         Door(l, "A", 1, 0, 3, Dir.W);
@@ -743,8 +743,8 @@ public static partial class Levels
     // Score 1025 with 11 tiles (target).
     static LevelData Level32()
     {
-        var l = new LevelData { title = "Level 32", targetScore = 1025, bestTiles = 11,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.TwoRoutes };
+        var l = new LevelData { title = "Level 32", targetScore = 1025, bestTiles = 11, finishHint = "Green goes out through a door and back. Blue and Orange's + is Red's last corner.",
+            bestPlanHint = "Build Red's and Green's roads before Blue and Orange arrive." };
         l.SetBoards((4, 4), (4, 4));
         l.inventory = Inv(es: 1, sw: 1, wn: 2, h: 1, v: 1, tESW: 3, tSWN: 1, tWNE: 2);
         Door(l, "A", 1, 1, 2, Dir.W);
@@ -766,8 +766,8 @@ public static partial class Levels
     // Score 1175 with 12 tiles (target).
     static LevelData Level33()
     {
-        var l = new LevelData { title = "Level 33", targetScore = 1175, bestTiles = 12,
-            bestPlanHint = Tips.DetourForScore };
+        var l = new LevelData { title = "Level 33", targetScore = 1175, bestTiles = 12, finishHint = "Everyone crosses boards. Plan who arrives first.",
+            bestPlanHint = "Blue and Green can share one long road out through the doors and back." };
         l.SetBoards((4, 3), (4, 3));
         l.inventory = Inv(cross: 1, ne: 1, es: 2, sw: 1, wn: 1, h: 1, v: 3, tNES: 2, tESW: 1, tSWN: 1, tWNE: 1);
         Door(l, "A", 0, 1, 0, Dir.W);
@@ -791,8 +791,8 @@ public static partial class Levels
     // Score 975 with 14 tiles (target).
     static LevelData Level34()
     {
-        var l = new LevelData { title = "Level 34", targetScore = 975, bestTiles = 14,
-            finishHint = Tips.BridgeAndDetour, bestPlanHint = Tips.OneRoute };
+        var l = new LevelData { title = "Level 34", targetScore = 975, bestTiles = 14, finishHint = "Red and Orange need a detour, and two roads cross on the bridge.",
+            bestPlanHint = "Build Orange's road early, and use the + where Red and Orange meet." };
         l.SetBoards((5, 5), (5, 5));
         l.inventory = Inv(cross: 1, bridge: 1, ne: 1, es: 1, sw: 1, wn: 2, h: 1, v: 3, tNES: 2, tESW: 1, tWNE: 1);
         l.obstacles.Add(l.At(1, 1, 3));
@@ -816,8 +816,8 @@ public static partial class Levels
     // Score 1025 with 15 tiles (target).
     static LevelData Level35()
     {
-        var l = new LevelData { title = "Level 35", targetScore = 1025, bestTiles = 15,
-            finishHint = Tips.DetourToFinish, bestPlanHint = Tips.OneRoute };
+        var l = new LevelData { title = "Level 35", targetScore = 1025, bestTiles = 15, finishHint = "Every road uses doors. The first pair's + is the corner Red needs.",
+            bestPlanHint = "Build one road before Blue and Orange arrive." };
         l.SetBoards((3, 3), (3, 3), (3, 3), (3, 3));
         l.inventory = Inv(ne: 3, sw: 1, h: 2, v: 4, tNES: 3, tESW: 1, tSWN: 2);
         Door(l, "A", 0, 1, 0, Dir.W);
@@ -841,8 +841,8 @@ public static partial class Levels
 
     static LevelData Level36()
     {
-        var l = new LevelData { title = "Level 36", targetScore = 850, bestTiles = 13,
-            bestPlanHint = Tips.TogetherForScore };
+        var l = new LevelData { title = "Level 36", targetScore = 850, bestTiles = 13, finishHint = Tips.DoorSymbols,
+            bestPlanHint = "Red, Blue and Green can arrive together. Orange goes on its own." };
         l.SetBoards((2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2), (2, 2));
         l.inventory = Inv(es: 3, sw: 2, wn: 1, h: 2, v: 2, tNES: 1, tSWN: 1, tWNE: 2);
         Door(l, "A", 6, 1, 1, Dir.W);

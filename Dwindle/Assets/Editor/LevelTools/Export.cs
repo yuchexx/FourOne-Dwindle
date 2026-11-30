@@ -10,7 +10,7 @@ static class Export
         TileType.TeeNES => "T N-E-S", TileType.TeeESW => "T E-S-W", TileType.TeeSWN => "T S-W-N", _ => "T W-N-E",
     };
 
-    // finish: the trick a player can't deliver everyone without (null: none). best: the trick they can skip and still
+    // finish: the trick a player can't deliver everyone without (none: the order tip, if there are 2+ objects). best: the trick they can skip and still
     // deliver everyone, just below the target; if every trick is needed just to finish, "fewer tiles" (they've done
     // the tricks already); with no trick at all, routing. a level needing several picks the first in this order
     public static (string finish, string best) Hints(Props p, LevelData l)
@@ -38,6 +38,7 @@ static class Export
             : earnedToFinish ? Tips.EarnedPlus
             : bridgeToFinish ? Tips.Bridge // after build ahead and earned +: the bridge is taught before both
             : togetherToFinish ? Tips.TogetherToFinish
+            : l.objects.Count > 1 ? Tips.Order
             : null;
 
         bool detourForScore = p.detour && !detourToFinish && ForTarget(Tricks.Detour);

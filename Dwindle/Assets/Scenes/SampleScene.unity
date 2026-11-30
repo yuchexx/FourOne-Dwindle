@@ -15154,7 +15154,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Start Game
+  m_text: 'Continue: Level 36'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -23163,7 +23163,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 44.923077, y: 114.46154}
-  m_SizeDelta: {x: 659.07692, y: 160.00745}
+  m_SizeDelta: {x: 659.0769, y: 160.00745}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &1566274362
 MonoBehaviour:
@@ -31117,7 +31117,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 704, y: 113.23077}
-  m_SizeDelta: {x: 332.30769, y: 86.15786}
+  m_SizeDelta: {x: 332.30768, y: 86.15786}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &1941313158
 MonoBehaviour:
