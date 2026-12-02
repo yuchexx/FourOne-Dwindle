@@ -248,6 +248,7 @@ public class HomeWall : MonoBehaviour
     public IEnumerator Play(Canvas canvas, Action covered, bool toHome)
     {
         if (cells.Count == 0) { covered?.Invoke(); yield break; }
+        Repaint(); // the theme may have changed while the title screen was hidden: the backdrop the overlay copies takes the new colors first
         var from = toHome && startButton != null ? StartPoint() : Origin();
         var (root, list) = Overlay(canvas, from);
         var layer = (RectTransform)list[0].sq.rt.parent;
