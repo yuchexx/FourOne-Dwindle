@@ -960,10 +960,19 @@ public class TutorialOverlay : MonoBehaviour
     readonly List<Image> wordBadges = new();
     readonly List<StarGraphic> wordStars = new(); // words marked <link="pstar"> are drawn as the purple star
     static StarGraphic starModel;
+    // words marked <link="rnum"> / <link="pnum"> are drawn as a board number badge (its see-through letters hold the
+    // place): rnum placed right (the accent color, still), pnum the right tile at the wrong moment (the Hint color, pulsing)
+    readonly List<(Image box, TMP_Text number)> wordNumbers = new();
+    static BoardView pulseBoard; // the board, for the hints' pulse
+    static float HintPulse()
+    {
+        if (pulseBoard == null) pulseBoard = FindAnyObjectByType<BoardView>();
+        return pulseBoard != null ? pulseBoard.HintPulseLevel : 1f;
+    }
     void PlaceWordBadges()
     {
-        int used = 0, stars = 0;
-        if (text != null && text.gameObject.activeInHierarchy && (text.text.Contains("<link=\"badge\">") || text.text.Contains("<link=\"pstar\">") || text.text.Contains("<link=\"hint\">")))
+        int used = 0, stars = 0, nums = 0;
+        if (text != null && text.gameObject.activeInHierarchy && (text.text.Contains("<link=\"badge\">") || text.text.Contains("<link=\"pstar\">") || text.text.Contains("<link=\"hint\">") || text.text.Contains("<link=\"rnum\">") || text.text.Contains("<link=\"pnum\">")))
         {
             text.ForceMeshUpdate();
             var info = text.textInfo;
@@ -971,13 +980,14 @@ public class TutorialOverlay : MonoBehaviour
             {
                 var link = info.linkInfo[li];
                 string id = link.GetLinkID();
-                if ((id != "badge" && id != "pstar" && id != "hint") || link.linkTextLength == 0) continue;
+                if ((id != "badge" && id != "pstar" && id != "hint" && id != "rnum" && id != "pnum") || link.linkTextLength == 0) continue;
+                bool held = id == "pstar" || id == "rnum" || id == "pnum"; // drawn in place of see-through placeholder letters
                 Vector2 min = new Vector2(float.MaxValue, 0f), max = new Vector2(float.MinValue, 0f);
                 int first = link.linkTextfirstCharacterIndex;
                 for (int c = first; c < first + link.linkTextLength && c < info.characterCount; c++)
                 {
                     var ch = info.characterInfo[c];
-                    if (!ch.isVisible && id != "pstar") continue; // the star's see-through placeholder letters still count
+                    if (!ch.isVisible && !held) continue; // the star's and badges' see-through placeholder letters still count
                     min.x = Mathf.Min(min.x, ch.bottomLeft.x); max.x = Mathf.Max(max.x, ch.topRight.x);
                 }
                 if (min.x > max.x) continue;
@@ -1013,6 +1023,31 @@ public class TutorialOverlay : MonoBehaviour
                     srt.localPosition = (smin + smax) / 2f + new Vector3((k - 1) * side, 0f, 0f); // left, middle, right
                 }
                 if (id == "pstar") continue;
+                if (id == "rnum" || id == "pnum") // a square number badge in the word's place, a little shorter than the line
+                {
+                    while (wordNumbers.Count <= nums)
+                    {
+                        var img = MakeImage("WordNumber", (RectTransform)text.transform.parent, raycast: false);
+                        var t = UIBuilder.BadgeLabel(img.rectTransform, "1", 10f); // an example step number, white bold as on the board
+                        t.raycastTarget = false;
+                        wordNumbers.Add((img, t));
+                    }
+                    var (nb, nt) = wordNumbers[nums++];
+                    nb.gameObject.SetActive(true);
+                    var col = id == "rnum" ? UIPalette.Current.hintAccent : UIPalette.Current.hint; // as BoardView.Hints draws them
+                    if (id == "pnum") col.a = HintPulse(); // fading in and out with the board's pulsing badges
+                    nb.color = col;
+                    var nrt = nb.rectTransform;
+                    if (nrt.GetSiblingIndex() < text.transform.GetSiblingIndex()) nrt.SetAsLastSibling(); // over the (see-through) placeholder letters
+                    Vector3 nmin = nrt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(min.x, min.y, 0f)));
+                    Vector3 nmax = nrt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(max.x, max.y, 0f)));
+                    float side = Mathf.Min(Mathf.Abs(nmax.y - nmin.y) * 0.85f, Mathf.Abs(nmax.x - nmin.x));
+                    nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 0.5f);
+                    nrt.sizeDelta = Vector2.one * side;
+                    nrt.localPosition = (nmin + nmax) / 2f;
+                    nt.fontSize = side * 0.7f;
+                    continue;
+                }
                 // one box per line the word sits on (a word that wraps gets a box on each line, not one across both)
                 int lastLine = -1; float lx0 = 0f, lx1 = 0f;
                 for (int c = first; c <= first + link.linkTextLength && c <= info.characterCount; c++)
@@ -1044,6 +1079,7 @@ public class TutorialOverlay : MonoBehaviour
         }
         for (int i = used; i < wordBadges.Count; i++) wordBadges[i].gameObject.SetActive(false);
         for (int i = stars; i < wordStars.Count; i++) wordStars[i].gameObject.SetActive(false);
+        for (int i = nums; i < wordNumbers.Count; i++) wordNumbers[i].box.gameObject.SetActive(false);
     }
 
     // the dim over everything but the step's holes: light enough that the board and the HUD around them still read,

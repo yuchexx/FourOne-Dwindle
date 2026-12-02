@@ -566,7 +566,7 @@ public static partial class Tutorials
             void Beside(string text, params Func<RectTransform>[] targets) =>
                 steps.Add(new TutorialStep { text = text, targets = targets, bubbleWidth = wide, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true }); // no Back: one of these steps is done on the board
             const string Badge = "<link=\"badge\"><color=#FFFFFF>accent</color></link>"; // drawn like a number badge: white on an accent box
-            Beside("The answer updates with your board:\nit switches to another best plan as you play.\nFeel free to try your own way,\nwith the steps shown as ideas.");
+            Beside("The answer updates with your board:\nit switches to another best plan as you play.");
             steps[steps.Count - 1].bubbleWidth = -1f; // as wide as its longest line: "...your board:" on one line
             // the tile part, by what the board shows now (so a replay never waits for something that can't happen):
             //   a ghost shown and not placed: place it (do it); none shown but more to reveal: press Hint first (do it),
@@ -599,9 +599,11 @@ public static partial class Tutorials
                 // read: its number now, filled in the accent color (the frame shows the look)
                 steps.Add(new TutorialStep
                 {
-                    text = $"Look at its number: it's now a filled {Badge} square.\nThat means it's placed right.\nIf it pulses instead, it's the right tile at the wrong moment.\nThe numbers suggest an order; any order that still works is fine.",
+                    // each line led by a small number badge as the board draws it (TutorialOverlay: rnum still in the accent color, pnum pulsing)
+                    text = "Look at its number:\n<link=\"rnum\"><color=#00000000>MM</color></link> This color means it's placed right.\n<link=\"pnum\"><color=#00000000>MM</color></link> Pulsing means the right tile at the wrong moment.",
                     targets = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null },
-                    bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null }, keepSide = true, bubbleWidth = wide, // left of the framed number
+                    bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null }, keepSide = true, // left of the framed number
+                    bubbleWidth = -1f, // as wide as its longest line: no wrapping
                     delay = 0.6f, // the tile is placed and the objects move first
                 });
             }
