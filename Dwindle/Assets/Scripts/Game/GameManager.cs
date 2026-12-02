@@ -343,6 +343,10 @@ public partial class GameManager : MonoBehaviour
         Report(snapshot.action);
     }
 
+    // Used: the level's starting tiles (already on the board, e.g. Level 1's) plus the player's own placements; taking a
+    // starting tile back counts -1 in the history, so it drops out. for the HUD and analytics (Restart, LevelEnd)
+    int TilesUsed => level.startTiles.Count + history.TilesUsed;
+
     // tiles on the board no object has gone through: they count as unused at the end
     int UntravelledTiles()
     {
@@ -418,7 +422,7 @@ public partial class GameManager : MonoBehaviour
             stars = stars,
             purple = purple,
             hintStage = hints.Stage,
-            tilesUsed = history.TilesUsed,
+            tilesUsed = TilesUsed,
             delivered = Delivered,
             reason = reason
         }); // for analytics
@@ -499,7 +503,7 @@ public partial class GameManager : MonoBehaviour
     public void Restart()
     {
         // for analytics: the attempt being thrown away, before the level reloads
-        Report(new GameAction { kind = GameActionKind.Restart, score = Score, tilesUsed = history.TilesUsed, delivered = Delivered });
+        Report(new GameAction { kind = GameActionKind.Restart, score = Score, tilesUsed = TilesUsed, delivered = Delivered });
         ReportLevel();
         EarnTutorialButton(); // for the tutorial: a restart shows the level's Tutorial button from now on
         if (Session.showTutorials && tutorial != null && level != null && !string.IsNullOrEmpty(level.tutorial) && !Session.GuideDone(levelIndex)) { tutorial.Forget(levelIndex); forcePopup = true; } // its guide not seen to the end: it starts over, pop-up first
@@ -537,7 +541,7 @@ public partial class GameManager : MonoBehaviour
     {
         if (selected != null && inventory[selected.Value] <= 0) selected = null;
         hud.RefreshInventory(inventory, selected);
-        hud.RefreshInfo(level, inventory.Values.Sum(), history.TilesUsed, Score);
+        hud.RefreshInfo(level, inventory.Values.Sum(), TilesUsed, Score);
         hud.SetUndoAvailable(!levelOver && history.CanUndo);
         hud.SetRedoAvailable(CanRedo);
     }
