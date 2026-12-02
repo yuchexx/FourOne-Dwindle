@@ -260,7 +260,7 @@ public class TutorialOverlay : MonoBehaviour
             : s.bubbleWidth < 0 ? snug
             : centered && hasText ? style.bubbleWidth
             : Mathf.Min(snug, style.bubbleWidth);
-        if (doIt || s.bubble == BubbleSide.TopLeft) width = s.bubbleWidth > 0 ? s.bubbleWidth : TopLeftWidth; // do-it and top-left boxes: always the same width (also fits beside the Settings window)
+        if (doIt || s.bubble == BubbleSide.TopLeft) width = s.bubbleWidth > 0 ? s.bubbleWidth : s.bubbleWidth < 0 ? snug : TopLeftWidth; // do-it and top-left boxes: always the same width (also fits beside the Settings window); below 0: as wide as its longest line
         float textWidth = width - 2 * style.padding;
         text.text = hasText ? shown : "";
         float textHeight = hasText ? text.GetPreferredValues(shown, textWidth, 0).y : 0;
@@ -274,6 +274,7 @@ public class TutorialOverlay : MonoBehaviour
         // a picture under the text (TutorialStep.drawPicture): a box as wide as the text, made fresh for each step
         if (picture != null) Destroy(picture.gameObject);
         picture = null;
+        MakeSidePictures(s); // and the step's small picture boxes beside their elements, if any
         float pictureRoom = s.drawPicture != null && s.pictureHeight > 0f ? s.pictureHeight + style.gap : 0f;
         if (pictureRoom > 0f)
         {
@@ -296,6 +297,7 @@ public class TutorialOverlay : MonoBehaviour
     {
         gameObject.SetActive(false);
         if (picture != null) { Destroy(picture.gameObject); picture = null; }
+        ClearSidePictures();
         ClearPops(); // and the floating points
         step = null;
         StopShake();
@@ -567,6 +569,7 @@ public class TutorialOverlay : MonoBehaviour
         HideFrom(frames, f);
 
         PlaceLabels();
+        PlaceSidePictures(w);
         if (underLabel is Rect ul)
         {
             // under that label, lined up with its left edge, the same gap as between its box and the label
@@ -604,6 +607,12 @@ public class TutorialOverlay : MonoBehaviour
         }
         var all = Rect.MinMaxRect(by.Min(h => h.xMin) - w, by.Min(h => h.yMin) - w,
                                   by.Max(h => h.xMax) + w, by.Max(h => h.yMax) + w);
+        foreach (var (box, _) in sideBoxes) // the step's side picture boxes count too: the bubble goes by them all, not over them
+            if (box != null && box.gameObject.activeSelf)
+            {
+                var br = new Rect(box.rectTransform.anchoredPosition, box.rectTransform.sizeDelta);
+                all = Rect.MinMaxRect(Mathf.Min(all.xMin, br.xMin), Mathf.Min(all.yMin, br.yMin), Mathf.Max(all.xMax, br.xMax), Mathf.Max(all.yMax, br.yMax));
+            }
         bool toDo = (step.doneWhen != null || step.until != null) && !step.keepSide; // every "do it" box sits top-left, like a to-do
         PlaceBubble(all, toDo ? BubbleSide.TopLeft : step.bubble);
         if (step.alignTop != null && Around(step.alignTop(), out var at)) // its top level with that element's top
@@ -756,6 +765,13 @@ public class TutorialOverlay : MonoBehaviour
             foreach (Transform c in picture) Destroy(c.gameObject);
             step.drawPicture(picture);
         }
+        for (int i = 0; i < sideBoxes.Count && step?.sidePictures != null && i < step.sidePictures.Length; i++) // the side boxes and their pictures too
+        {
+            var (box, pic) = sideBoxes[i];
+            box.color = UIPalette.Current.tutorial;
+            foreach (Transform c in pic) Destroy(c.gameObject);
+            DrawSidePicture(step.sidePictures[i], pic);
+        }
         if (errorBox != null) errorBox.color = ErrorColor();
         if (button != null) { button.color = BubbleButton; buttonLabel.color = ButtonInk(BubbleButton); if (nextIcon != null) nextIcon.color = buttonLabel.color; } // the dark buttons in the new theme
         if (backButton != null) { backButton.color = BackColor; backLabel.color = ButtonInk(BackColor); if (backIcon != null) backIcon.color = backLabel.color; }
@@ -783,6 +799,70 @@ public class TutorialOverlay : MonoBehaviour
     readonly List<TMP_Text> labelPool = new();
     readonly List<Image> labelBgs = new();
     Image LabelBg(int i) { while (labelBgs.Count <= i) labelBgs.Add(MakeImage("LabelBox", frameLayer, raycast: false)); return labelBgs[i]; }
+
+    // the step's small picture boxes (TutorialStep.sidePictures), one per entry: a box in the tutorial color with the
+    // picture centred in it, made fresh for each step. clicks go through them to the game (e.g. the arrows they sit by)
+    readonly List<(Image box, RectTransform pic)> sideBoxes = new();
+    void MakeSidePictures(TutorialStep s)
+    {
+        ClearSidePictures();
+        if (s.sidePictures == null) return;
+        foreach (var sp in s.sidePictures)
+        {
+            var box = MakeImage("SidePictureBox", frameLayer, raycast: false);
+            FromBottomLeft(box.rectTransform);
+            box.color = UIPalette.Current.tutorial;
+            var pic = (RectTransform)new GameObject("Picture", typeof(RectTransform)).transform;
+            pic.SetParent(box.rectTransform, false);
+            pic.anchorMin = pic.anchorMax = pic.pivot = new Vector2(0.5f, 0.5f); // centred in its box
+            pic.sizeDelta = sp.size;
+            DrawSidePicture(sp, pic);
+            box.gameObject.SetActive(false); // shown once placed (PlaceSidePictures)
+            sideBoxes.Add((box, pic));
+        }
+    }
+
+    static void DrawSidePicture(SidePicture sp, RectTransform pic)
+    {
+        sp.draw?.Invoke(pic);
+        foreach (var g in pic.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
+    }
+
+    void ClearSidePictures()
+    {
+        foreach (var (box, _) in sideBoxes) if (box != null) Destroy(box.gameObject);
+        sideBoxes.Clear();
+    }
+
+    // each side box beside its element, on its side, level with it (centred), kept on screen; hidden while it's missing
+    void PlaceSidePictures(float w)
+    {
+        if (step?.sidePictures == null) return;
+        var size = root.rect.size;
+        float g = style.gap;
+        for (int i = 0; i < sideBoxes.Count && i < step.sidePictures.Length; i++)
+        {
+            var sp = step.sidePictures[i];
+            var (box, pic) = sideBoxes[i];
+            Rect r = default;
+            bool there = sp.by != null && Around(sp.by(), out r);
+            box.gameObject.SetActive(there);
+            if (!there) continue;
+            var u = Rect.MinMaxRect(r.xMin - w, r.yMin - w, r.xMax + w, r.yMax + w); // outside its frame
+            if (sp.frameSize) pic.sizeDelta = Vector2.Max(Vector2.zero, r.size - 2f * style.targetPadding * Vector2.one); // the picture as big as the element itself, centred in the frame-sized box
+            var bs = sp.frameSize ? u.size : pic.sizeDelta + 2f * style.padding * Vector2.one;
+            float sg = g * Mathf.Max(0f, sp.gapScale); // its own distance from the frame
+            var pos = sp.side switch
+            {
+                BubbleSide.Left => new Vector2(u.xMin - sg - bs.x, u.center.y - bs.y / 2f),
+                BubbleSide.Above => new Vector2(u.center.x - bs.x / 2f, u.yMax + sg),
+                BubbleSide.Below => new Vector2(u.center.x - bs.x / 2f, u.yMin - sg - bs.y),
+                _ => new Vector2(u.xMax + sg, u.center.y - bs.y / 2f), // Right
+            };
+            pos = new Vector2(Mathf.Clamp(pos.x, g, Mathf.Max(g, size.x - g - bs.x)), Mathf.Clamp(pos.y, g, Mathf.Max(g, size.y - g - bs.y)));
+            Place(box.rectTransform, new Rect(pos, bs));
+        }
+    }
 
     // each labelled group's line, just outside its box: above it in the lower half of the screen, below it in the upper
     // half; lined up with the box's left edge (its right edge for a box on the right side of the screen)
@@ -826,6 +906,7 @@ public class TutorialOverlay : MonoBehaviour
                 if (sideCh == 'L') { x = r.xMin - w - 10f - ts.x; y = r.center.y - ts.y / 2f; right = true; }
                 else if (sideCh == 'A') { x = r.center.x - ts.x / 2f; y = r.yMax + w + 6f; }
                 else if (sideCh == 'B') { x = r.center.x - ts.x / 2f; y = r.yMin - w - 6f - ts.y; }
+                else if (sideCh == 'R') { x = r.xMax + w + 10f; y = r.center.y - ts.y / 2f; right = false; }
                 // clear of the other boxes: slide it sideways past any box it would sit on
                 for (int oi = 0; oi < boxes.Count; oi++)
                 {
@@ -852,11 +933,13 @@ public class TutorialOverlay : MonoBehaviour
                     // the main box's width, as far from the window's left edge as the main box is from its right (TutorialStep.bubbleBy = the window)
                     float bw = bubbleSize.x > 0 ? bubbleSize.x : TopLeftWidth;
                     if (sideCh == 'A') bw = Mathf.Min(bw, tx.GetPreferredValues(tx.text).x + 2 * style.padding + 4f); // above: as wide as its text
+                    if (sideCh == 'R') bw = tx.GetPreferredValues(tx.text).x + 2 * style.padding + 4f; // right: one line, as wide as its text
                     var ps = new Vector2(bw - 2 * style.padding, tx.GetPreferredValues(tx.text, bw - 2 * style.padding, 0f).y + 2f);
                     var bs = new Vector2(bw, ps.y + 2 * style.padding);
                     float edge = r.xMin - w;
                     if (step.bubbleBy != null && Union(step.bubbleBy, out var win)) edge = win.xMin - w;
                     var bpos = sideCh == 'A' ? new Vector2(r.center.x - bs.x / 2f, r.yMax + w + style.gap) // above its box, centred (labelSides A)
+                        : sideCh == 'R' ? new Vector2(r.xMax + w + style.gap, r.center.y - bs.y / 2f) // right of its box, level with it (labelSides R)
                         : new Vector2(edge - style.gap - bs.x, r.center.y - bs.y / 2f);
                     FromBottomLeft(bg.rectTransform); Place(bg.rectTransform, new Rect(bpos, bs));
                     bg.color = UIPalette.Current.tutorial;
@@ -877,10 +960,20 @@ public class TutorialOverlay : MonoBehaviour
     readonly List<Image> wordBadges = new();
     readonly List<StarGraphic> wordStars = new(); // words marked <link="pstar"> are drawn as the purple star
     static StarGraphic starModel;
+    // words marked <link="rnum"> / <link="pnum"> are drawn as a board number badge (its see-through letters hold the
+    // place): rnum placed right (the accent color, still), pnum the right tile at the wrong moment (the Hint color, pulsing)
+    readonly List<(Image box, TMP_Text number)> wordNumbers = new();
+    const float WordNumberScale = 1.5f; // a word number badge's side against its line's height (the step's text spaces its lines for it)
+    static BoardView pulseBoard; // the board, for the hints' pulse
+    static float HintPulse()
+    {
+        if (pulseBoard == null) pulseBoard = FindAnyObjectByType<BoardView>();
+        return pulseBoard != null ? pulseBoard.HintPulseLevel : 1f;
+    }
     void PlaceWordBadges()
     {
-        int used = 0, stars = 0;
-        if (text != null && text.gameObject.activeInHierarchy && (text.text.Contains("<link=\"badge\">") || text.text.Contains("<link=\"pstar\">") || text.text.Contains("<link=\"hint\">")))
+        int used = 0, stars = 0, nums = 0;
+        if (text != null && text.gameObject.activeInHierarchy && (text.text.Contains("<link=\"badge\">") || text.text.Contains("<link=\"pstar\">") || text.text.Contains("<link=\"hint\">") || text.text.Contains("<link=\"rnum\">") || text.text.Contains("<link=\"pnum\">")))
         {
             text.ForceMeshUpdate();
             var info = text.textInfo;
@@ -888,13 +981,14 @@ public class TutorialOverlay : MonoBehaviour
             {
                 var link = info.linkInfo[li];
                 string id = link.GetLinkID();
-                if ((id != "badge" && id != "pstar" && id != "hint") || link.linkTextLength == 0) continue;
+                if ((id != "badge" && id != "pstar" && id != "hint" && id != "rnum" && id != "pnum") || link.linkTextLength == 0) continue;
+                bool held = id == "pstar" || id == "rnum" || id == "pnum"; // drawn in place of see-through placeholder letters
                 Vector2 min = new Vector2(float.MaxValue, 0f), max = new Vector2(float.MinValue, 0f);
                 int first = link.linkTextfirstCharacterIndex;
                 for (int c = first; c < first + link.linkTextLength && c < info.characterCount; c++)
                 {
                     var ch = info.characterInfo[c];
-                    if (!ch.isVisible && id != "pstar") continue; // the star's see-through placeholder letters still count
+                    if (!ch.isVisible && !held) continue; // the star's and badges' see-through placeholder letters still count
                     min.x = Mathf.Min(min.x, ch.bottomLeft.x); max.x = Mathf.Max(max.x, ch.topRight.x);
                 }
                 if (min.x > max.x) continue;
@@ -930,6 +1024,31 @@ public class TutorialOverlay : MonoBehaviour
                     srt.localPosition = (smin + smax) / 2f + new Vector3((k - 1) * side, 0f, 0f); // left, middle, right
                 }
                 if (id == "pstar") continue;
+                if (id == "rnum" || id == "pnum") // a square number badge in the word's place, taller than the line (its text in the badge's middle; the text's line height leaves room)
+                {
+                    while (wordNumbers.Count <= nums)
+                    {
+                        var img = MakeImage("WordNumber", (RectTransform)text.transform.parent, raycast: false);
+                        var t = UIBuilder.BadgeLabel(img.rectTransform, "1", 10f); // an example step number, white bold as on the board
+                        t.raycastTarget = false;
+                        wordNumbers.Add((img, t));
+                    }
+                    var (nb, nt) = wordNumbers[nums++];
+                    nb.gameObject.SetActive(true);
+                    var col = id == "rnum" ? UIPalette.Current.hintAccent : UIPalette.Current.hint; // as BoardView.Hints draws them
+                    if (id == "pnum") col.a = HintPulse(); // fading in and out with the board's pulsing badges
+                    nb.color = col;
+                    var nrt = nb.rectTransform;
+                    if (nrt.GetSiblingIndex() < text.transform.GetSiblingIndex()) nrt.SetAsLastSibling(); // over the (see-through) placeholder letters
+                    Vector3 nmin = nrt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(min.x, min.y, 0f)));
+                    Vector3 nmax = nrt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(max.x, max.y, 0f)));
+                    float side = Mathf.Abs(nmax.y - nmin.y) * WordNumberScale;
+                    nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 0.5f);
+                    nrt.sizeDelta = Vector2.one * side;
+                    nrt.localPosition = (nmin + nmax) / 2f;
+                    nt.fontSize = side * 0.7f;
+                    continue;
+                }
                 // one box per line the word sits on (a word that wraps gets a box on each line, not one across both)
                 int lastLine = -1; float lx0 = 0f, lx1 = 0f;
                 for (int c = first; c <= first + link.linkTextLength && c <= info.characterCount; c++)
@@ -961,6 +1080,7 @@ public class TutorialOverlay : MonoBehaviour
         }
         for (int i = used; i < wordBadges.Count; i++) wordBadges[i].gameObject.SetActive(false);
         for (int i = stars; i < wordStars.Count; i++) wordStars[i].gameObject.SetActive(false);
+        for (int i = nums; i < wordNumbers.Count; i++) wordNumbers[i].box.gameObject.SetActive(false);
     }
 
     // the dim over everything but the step's holes: light enough that the board and the HUD around them still read,
@@ -1033,6 +1153,10 @@ public class TutorialOverlay : MonoBehaviour
         };
         pos.x = Mathf.Clamp(pos.x, g, Mathf.Max(g, size.x - g - b.x));
         pos.y = Mathf.Clamp(pos.y, g, Mathf.Max(g, size.y - g - b.y));
+        // a box beside framed things: its top no higher than the top-left box's, so it stays a little under the title
+        // row (the title, its Tutorial and Skip buttons), not up against Skip
+        if (side is BubbleSide.Below or BubbleSide.Above or BubbleSide.Left or BubbleSide.Right)
+            pos.y = Mathf.Max(g, Mathf.Min(pos.y, size.y - TopLeftBelow - b.y));
         Place(bubble.rectTransform, new Rect(pos, b));
     }
 

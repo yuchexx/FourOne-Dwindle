@@ -435,6 +435,11 @@ public partial class BoardView : MonoBehaviour
                 if (lines.TryGetValue(o.spec, out var line) && line != null)
                     foreach (var g in line.GetComponentsInChildren<Graphic>(true)) { var c = o.spec.color; c.a = g.color.a; g.color = c; }
         }
+        if (askingObject != null) // the arrows up now too, in the asking object's new color (the hinted one pulses from it)
+        {
+            arrowColor = askingObject.spec.color;
+            foreach (var g in arrowGraphics.Values) if (g != null && g != hintedArrow) g.color = arrowColor;
+        }
     }
 
     readonly Dictionary<ObjectSpec, GameObject> startLines = new Dictionary<ObjectSpec, GameObject>();
@@ -765,6 +770,7 @@ public partial class BoardView : MonoBehaviour
         StopShake();
         arrowGraphics.Clear();
         arrowColor = o.spec.color;
+        askingObject = o;
         pickedDirection = null;
         hintedArrow = null;
         foreach (var d in options)
@@ -798,6 +804,7 @@ public partial class BoardView : MonoBehaviour
         arrowHovered?.Invoke(null);
         o.heading = pickedDirection.Value;
         arrowGraphics.Clear();
+        askingObject = null;
     }
 
     // the way an arrow key or WASD pressed this frame points (up on screen is north); null: none
@@ -827,6 +834,7 @@ public partial class BoardView : MonoBehaviour
         StopShake();
         arrowGraphics.Clear();
         hintedArrow = null;
+        askingObject = null;
         arrowHovered?.Invoke(null); // its marks go with it
     }
 
@@ -836,6 +844,7 @@ public partial class BoardView : MonoBehaviour
     // for the tutorial (Target.Arrow frames it): the arrow for that way while the arrows show; null otherwise
     public RectTransform ArrowRect(Dir way) => arrowGraphics.TryGetValue(way, out var g) && g != null ? g.rectTransform : null;
     Color arrowColor;
+    MovingObject askingObject; // the object whose arrows are up (null: none), so a theme change can recolor them (RepaintObjects)
 
     // a hint used while the arrows show (stage 3, or hidden or shown again): the arrow it points to now pulses
     public void SetHintedArrow(Dir? way)
