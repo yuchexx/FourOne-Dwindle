@@ -154,7 +154,7 @@ public partial class GameManager
             ClearRedo();
         }
 
-        if (!arrowKeysShown && Session.showTutorials && level.tutorial == "PlusCombo" && tutorial != null && tutorial.GuideGoing) StartCoroutine(ArrowKeysSoon(ways, o.spec.color)); // Level 3's first arrows: how to pick (GameManager.Tutorial)
+        if (!arrowKeysShown && Session.showTutorials && level.tutorial == "PlusCombo" && tutorial != null && tutorial.GuideGoing) StartCoroutine(ArrowKeysSoon(ways, o.spec.name)); // for the tutorial: Level 3's first arrows, how to pick (GameManager.Tutorial); the asking object's name, so its text centres on it
         if (door == null) yield return board.AskDirection(o, ways, HintArrow(o));
         else
         {

@@ -127,16 +127,17 @@ public static partial class Tutorials
             onDone = () => game.hud.HoldMoreMenu(false),
             buttonText = "Start",
         },
-        // read: Red's start and its ring, each boxed and named
+        // read: Red's start and its ring, each boxed with its own small guide box saying what it is
         new TutorialStep
         {
-            text = "Look at Red and the ring\nof the same color:\nRed starts here,\nand the ring is where it goes.\nBring Red to its ring.",
+            text = "Look at Red and the ring\nof the same color.\nBring Red to its ring.",
             labels = new[]
             {
-                (new[] { Target.Object(game, "Red") }, "Start"),
-                (new[] { Target.Ring(game, "Red") }, "Destination"),
+                (new[] { Target.Object(game, "Red") }, "Red starts here."),
+                (new[] { Target.Ring(game, "Red") }, "The ring is where it goes."),
             },
-            labelSides = "AA", // both above their boxes
+            labelsAsBoxes = true, // small guide boxes, not capital lines
+            labelSides = "AR", // Red's above its box; the ring's right of it, on one line
             bubble = BubbleSide.TopLeft,
             onShow = () => game.PauseControls(true), // Undo, Redo, Restart and Hint paused from here till the score
         },
@@ -145,13 +146,16 @@ public static partial class Tutorials
         {
             text = "Move (click or drag)\nthe tile on the board\nnext to Red.",
             targets = new[] { Target.Cell(game, 0, 0, 1), Target.Cell(game, 0, 0, 0) },
+            bubble = BubbleSide.Left, bubbleBy = new[] { Target.Cell(game, 0, 0, 1) }, // left of the free tile, not the top-left to-do spot
+            keepSide = true,
             doneWhen = a => Is(a, GameActionKind.PlaceTile, TileType.StraightH) && At(a, 0, 0),
             wrong = a => a.kind == GameActionKind.PlaceTile || Is(a, GameActionKind.TakeBack, TileType.StraightH) ? "Put it right next to Red." : null,
         },
         // read: locked
         new TutorialStep
         {
-            text = "Look at this tile:\nRed has gone over it.\nThat means it's locked,\nso you can't move it anymore.",
+            text = "Look at this tile: Red has gone over it.\nThat means it's locked, so you can't move it anymore.",
+            bubbleWidth = -1f, // as wide as its longer line: two lines, no wrapping
             targets = new[] { Target.Cell(game, 0, 0, 0) },
             delay = 1.2f, // Red moves first
             onDone = () => game.TutorialPlace(0, 1, 0, TileType.CornerES), // a tile with no opening toward Red
@@ -161,6 +165,8 @@ public static partial class Tutorials
         {
             text = "This tile blocks Red.\nPut it back in your tiles:\nright-click it, or drag or click it back.",
             targets = new[] { Target.Cell(game, 0, 1, 0), Target.Supply(game) },
+            bubble = BubbleSide.Right, bubbleBy = new[] { Target.Cell(game, 0, 1, 0) }, // right of the blocking tile, not the top-left to-do spot
+            keepSide = true,
             delay = 0.5f,
             until = () => game.TilesLeft(TileType.CornerES) > 0, // back in your tiles (a move elsewhere doesn't count)
             wrong = a => a.kind == GameActionKind.PlaceTile ? "Put it back in your tiles." : null,
@@ -195,7 +201,8 @@ public static partial class Tutorials
         {
             new TutorialStep
             {
-                text = "Look at Red's road:\none tile is gone.\nThat's because Red was delivered,\nand each delivery removes one tile it used.",
+                text = "Look at Red's road: one tile is gone.\nThat's because Red was delivered,\nand each delivery removes one tile it used.",
+                bubbleWidth = -1f, // as wide as its longest line: no wrapping
                 bubble = BubbleSide.Right, // right of the tile, off the board
                 targets = new[] { Target.Cell(game, arrival.board, arrival.square.x, arrival.square.y) },
                 delay = 0.3f, // the tile is seen to go first
@@ -288,24 +295,41 @@ public static partial class Tutorials
     }
 
     // the first arrows in Level 3 (do it): how to pick a way, the arrows framed; any pick ends it (the coach judges it)
-    public static List<TutorialStep> ArrowKeys(GameManager game, List<Dir> ways, Color objectColor)
+    public static List<TutorialStep> ArrowKeys(GameManager game, List<Dir> ways, string objectName)
     {
         var arrows = new List<Func<RectTransform>>();
         foreach (var w in ways) arrows.Add(Target.Arrow(game, w));
-        const float key = 30f;
+        // by each framed arrow, a box in the tutorial color as big as the arrow's frame, with its key's letter (W A S D)
+        // in black, on the arrow's outer side: above the up arrow, right of the right one, and so on
+        var keys = new List<SidePicture>();
+        foreach (var w in ways)
+        {
+            string letter = w switch { Dir.N => "W", Dir.E => "D", Dir.S => "S", _ => "A" };
+            keys.Add(new SidePicture
+            {
+                by = Target.Arrow(game, w),
+                side = w switch { Dir.N => BubbleSide.Above, Dir.S => BubbleSide.Below, Dir.W => BubbleSide.Left, _ => BubbleSide.Right },
+                frameSize = true,
+                gapScale = 0.5f, // half the usual distance from the arrow's frame
+                draw = box =>
+                {
+                    var t = UIBuilder.NewText("Letter", box, letter, 24f, Color.black);
+                    UIBuilder.Fill(t.rectTransform); // fills its picture area: as big as the arrow itself
+                    t.alignment = TMPro.TextAlignmentOptions.Center;
+                    t.fontStyle = TMPro.FontStyles.Bold;
+                    t.enableAutoSizing = true; t.fontSizeMin = 8f; t.fontSizeMax = 200f; // as big as that area allows: about the arrow's size
+                },
+            });
+        }
         return new()
         {
             new TutorialStep
             {
                 text = "Pick a way: click an arrow,\nor use the keys.",
-                pictureHeight = KeysPicture.Size(key),
-                drawPicture = box => // W A S D and the arrow keys round the object: keys in the theme color, white marks
-                {
-                    var cap = UIPalette.Current.accent;
-                    KeysPicture.Both(box, Vector2.zero, key, 36f, cap, UIPalette.WhiteOn(cap), objectColor);
-                },
+                sidePictures = keys.ToArray(),
                 targets = arrows.ToArray(),
-                bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = 420f, // as the hint's arrow step
+                bubble = BubbleSide.Below, keepSide = true, bubbleWidth = -1f, // the text right under the arrows and their key boxes, as wide as its lines
+                centerOn = new[] { Target.Object(game, objectName) }, // centred left to right on the waiting object
                 until = () => arrows.TrueForAll(a => a() == null), // picked before it showed (it waited behind another box): it ends
                 doneWhen = a => a.kind == GameActionKind.ChooseDirection,
             },
@@ -344,6 +368,7 @@ public static partial class Tutorials
                 new TutorialStep
                 {
                     text = text,
+                    bubbleWidth = -1f, // as wide as its longest line: no wrapping (e.g. "... is removed." on one line)
                     bubble = BubbleSide.Right,
                     targets = new[] { Target.Cell(game, arrival.board, arrival.square.x, arrival.square.y) },
                     delay = 0.3f, // the tile is seen to go first
@@ -491,11 +516,13 @@ public static partial class Tutorials
                 steps.Add(st);
                 return st;
             }
-            Side("Hints come in two stages.\n1st press: the delivery order and where objects meet.\n2nd press: the answer, tile by tile.\nBoth follow one of the best plans, and update with your board.");
+            Side("Hints come in two stages.\n1st press: the delivery order and where objects meet.\n2nd press: the answer, tile by tile.\nBoth follow one of the best plans,\nand update with your board.")
+                .bubbleWidth = -1f; // as wide as its longest line: no wrapping
             if (hb != null && hb.OrderRect != null)
             {
                 var order = Side("Look at the line under your tiles:\nit's the order to deliver in.\nEach object dims once it's delivered.", () => hb.OrderRect);
                 order.bubble = BubbleSide.Above; order.bubbleBy = null; // right above the order line
+                order.bubbleWidth = -1f; // as wide as its longest line: "...once it's delivered." on one line
             }
             // the meeting square, decided when the step comes up (a delivery can finish it meanwhile): the real one framed,
             // with who meets there; otherwise an example
@@ -510,18 +537,26 @@ public static partial class Tutorials
             {
                 text = $"Look at this square's border:\nit's made of the colors of {Who(board.GuideJunctionNumber)}.\nThis is where they meet in the delivery step,\nso they're delivered together.",
                 targets = new Func<RectTransform>[] { () => board.GuideJunction },
-                bubbleWidth = wide1, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
+                bubbleWidth = wide1, bubble = BubbleSide.Right, bubbleBy = new Func<RectTransform>[] { () => board.GuideJunction }, keepSide = true, // right of the framed square
             };
             var tile = Side("Look at the faint tile changing on this square, like this:\na +, a T, a bridge.\nThat means a junction tile goes there;\nwhich one, and which way it turns, is up to you.");
             tile.pictureHeight = 110f; tile.drawPicture = box => JunctionPicture(game, box, true);
+            tile.bubbleWidth = -1f; // as wide as its longest line: no wrapping
             tile.chooseWhenShown = () => board.GuideJunction == null ? null : new TutorialStep
             {
                 text = "Look at the faint tile changing on this square:\na +, a T, a bridge.\nThat means a junction tile goes here;\nwhich one, and which way it turns, is up to you.",
                 targets = new Func<RectTransform>[] { () => board.GuideJunction },
-                bubbleWidth = wide1, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
+                bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
+                bubbleWidth = -1f, // as wide as its longest line: "...goes here;" on one line
             };
             if (board.GuideRing != null) // the ring and the junction both lit, and hovering them shows their tips
-                Side("Hover a ring or a junction for details.", () => board.GuideRing, () => board.GuideJunction).hoverHints = true;
+            {
+                var hover = Side("Hover a ring or a junction for details.", () => board.GuideRing, () => board.GuideJunction);
+                hover.hoverHints = true;
+                hover.bubbleWidth = -1f; // one line
+                hover.bubbleBy = new Func<RectTransform>[] { () => board.GuideRing }; // by the ring's frame
+                hover.onShow = () => hover.bubble = AwayFrom(board.GuideRing, board.GuideJunction); // on the ring's far side from the junction, so its frame stays clear
+            }
             ButtonSteps(steps, hb);
         }
         else
@@ -531,7 +566,8 @@ public static partial class Tutorials
             void Beside(string text, params Func<RectTransform>[] targets) =>
                 steps.Add(new TutorialStep { text = text, targets = targets, bubbleWidth = wide, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true }); // no Back: one of these steps is done on the board
             const string Badge = "<link=\"badge\"><color=#FFFFFF>accent</color></link>"; // drawn like a number badge: white on an accent box
-            Beside("The answer updates with your board:\nit switches to another best plan as you play.\nFeel free to try your own way, with the steps shown as ideas.");
+            Beside("The answer updates with your board:\nit switches to another best plan as you play.\nFeel free to try your own way,\nwith the steps shown as ideas.");
+            steps[steps.Count - 1].bubbleWidth = -1f; // as wide as its longest line: "...your board:" on one line
             // the tile part, by what the board shows now (so a replay never waits for something that can't happen):
             //   a ghost shown and not placed: place it (do it); none shown but more to reveal: press Hint first (do it),
             //   then place it; every step shown and placed: an example picture instead (read)
@@ -551,7 +587,8 @@ public static partial class Tutorials
                 {
                     text = "Look at the faint tile on this square:\nit's the next tile of the plan.\nPlace it here.",
                     targets = new Func<RectTransform>[] { () => board.GuideGhost },
-                    bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = wide,
+                    bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
+                    bubbleWidth = -1f, // as wide as its longest line: "...on this square:" on one line
                     onShow = () => { c = board.GuideGhostCell; want = board.GuideGhostTile; },
                     doneWhen = a => a.kind == GameActionKind.PlaceTile && c != null && game.GridCell(a.board, a.square) == c.Value && a.tile == want,
                     // any other placement is taken back (it could knock the board off the plan, and the ghosts would go)
@@ -564,7 +601,7 @@ public static partial class Tutorials
                 {
                     text = $"Look at its number: it's now a filled {Badge} square.\nThat means it's placed right.\nIf it pulses instead, it's the right tile at the wrong moment.\nThe numbers suggest an order; any order that still works is fine.",
                     targets = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null },
-                    bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = wide,
+                    bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null }, keepSide = true, bubbleWidth = wide, // left of the framed number
                     delay = 0.6f, // the tile is placed and the objects move first
                 });
             }
@@ -586,6 +623,16 @@ public static partial class Tutorials
         }
         if (steps.Count > 0) steps[steps.Count - 1].buttonText = "Got it";
         return steps;
+    }
+
+    // the side of `from` that faces away from `other` (mostly across or mostly up and down, whichever is further):
+    // a box there stays clear of `other`. Right when either is missing
+    static BubbleSide AwayFrom(RectTransform from, RectTransform other)
+    {
+        if (from == null || other == null) return BubbleSide.Right;
+        Vector2 d = from.position - other.position;
+        return Mathf.Abs(d.x) >= Mathf.Abs(d.y) ? (d.x >= 0 ? BubbleSide.Right : BubbleSide.Left)
+            : (d.y >= 0 ? BubbleSide.Above : BubbleSide.Below);
     }
 
     // the example: a square with a + on it, an object in the middle and its three arrows, the right one pulsing between
@@ -704,7 +751,7 @@ public static partial class Tutorials
         {
             text = $"Look at the arrows:\none pulses in the {HintWord}.\nThat's the way the plan goes,\nso pick it to stay on the plan.",
             targets = new Func<RectTransform>[] { () => game.board.HintedArrowRect },
-            bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = 420f,
+            bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => game.board.HintedArrowRect }, keepSide = true, bubbleWidth = 420f, // left of the framed arrow
             onShow = () => { way = game.board.HintedWay; gone = game.board.HintedArrowRect == null; },
             until = () => gone,
             doneWhen = a => a.kind == GameActionKind.ChooseDirection && (way == null || a.direction == way.Value),

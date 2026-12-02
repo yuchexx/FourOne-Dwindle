@@ -35,9 +35,10 @@ public class TutorialStep
     public bool hoverHints; // hint tips still show when the mouse is over the board (clicks stay blocked)
     public bool keepSide; // a "do it" step that keeps its own bubble side instead of the top-left to-do spot
     public bool labelsAsBoxes; // labels drawn as small guide boxes to the left of their boxes (e.g. "Close Settings when done")
-    public string labelSides; // one letter per label: L left of its box (middle height), A above (centred), B below (centred); missing = automatic
+    public string labelSides; // one letter per label: L left of its box (middle height), R right of it (middle height; as a guide box: one line), A above (centred), B below (centred); missing = automatic
     public Func<bool> hideWhen; // true: the step's box and target frames are hidden for now (e.g. Settings turned to another tab); its label boxes stay
     public float pictureHeight;              // room for a small picture under the text (drawPicture fills it)
+    public SidePicture[] sidePictures;       // small guide boxes with a picture each, every one beside its own element (e.g. the keys by each arrow); null = none
     public bool wrongBackToArrows;           // a "wrong" action is undone only back to its arrow question (a wrong arrow), not the whole placement
     public Func<TutorialStep> chooseWhenShown; // decided as the step comes up: the step to show in its place (null: this one)
     public Action<RectTransform> drawPicture; // draws into a box under the text, as wide as the text, pictureHeight tall
@@ -47,6 +48,17 @@ public class TutorialStep
     public (int box, char side, int to)[] align;
     // boxed groups, each with a short line just outside its box (above it in the lower half of the screen, below in the upper)
     public (Func<RectTransform>[] parts, string text)[] labels;
+}
+
+// a small guide box with a picture, beside one game element while it's there (TutorialStep.sidePictures)
+public class SidePicture
+{
+    public Func<RectTransform> by;              // the element it sits beside (see Target); hidden while it's missing
+    public BubbleSide side = BubbleSide.Right;  // Left, Right, Above or Below it, level with it (centred)
+    public Vector2 size;                        // the picture's size inside the box
+    public Action<RectTransform> draw;          // draws the picture into a box of that size (drawn again on a theme change)
+    public bool frameSize;                      // the box as big as the element's frame (size unused); the picture as big as the element itself, centred
+    public float gapScale = 1f;                 // its distance from the element's frame, against the guide's usual gap (0.5 = half as far)
 }
 
 // floating points on a step (TutorialStep.pops): in the tutorial's yellow, centered over
