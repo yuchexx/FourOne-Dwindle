@@ -70,9 +70,9 @@ public static class Session
     static bool showTutorialsValue;
     public static bool showTutorials { get => showTutorialsValue; set { showTutorialsValue = value; SetBool("showTutorials", value); } }
 
-    // Settings: hovering a stage 2 hint mark says what it means
-    static bool showHintTipsValue;
-    public static bool showHintTips { get => showHintTipsValue; set { showHintTipsValue = value; SetBool("showHintTips", value); } }
+    // Settings: a hint that goes back plays the rewind (off: it snaps straight back)
+    static bool showHintRewindValue;
+    public static bool showHintRewind { get => showHintRewindValue; set { showHintRewindValue = value; SetBool("showHintRewind", value); } }
 
     // Settings: undo plays the move backwards
     static bool animateUndoValue;
@@ -179,7 +179,7 @@ public static class Session
         ForgetLevels();
         foreach (var k in new[] {
     "unlockAll", "placement", "themeColor", "lightMode", "highContrast", "wallHover", "compactSupply",
-    "showTutorials", "showHintTips", "animateUndo",
+    "showTutorials", "showHintRewind", "animateUndo",
     "undoByStep", "showBreaks", "musicVolume",
     "effectsVolume", "playerId", "levelOrder"
 })
@@ -257,7 +257,7 @@ public static class Session
 
         compactSupplyValue = GetBool("compactSupply", true); // default on: the dock shows only the level's own tiles
         showTutorialsValue = GetBool("showTutorials", true);
-        showHintTipsValue = GetBool("showHintTips", true);
+        showHintRewindValue = GetBool("showHintRewind", true); // default on
         animateUndoValue = GetBool("animateUndo", true);
         undoByStepValue = GetBool("undoByStep", true);
         showBreaksValue = GetBool("showBreaks", true);

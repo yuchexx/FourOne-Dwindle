@@ -226,8 +226,8 @@ public class TutorialOverlay : MonoBehaviour
 
         // the style again each step, so Inspector changes in Play mode show up (the dim and frames take theirs in Layout)
         bubble.color = UIPalette.Current.tutorial; // every guide box in the tutorial color, dark text (the plan)
-        button.color = BubbleButton; // dark on the tutorial color
-        buttonLabel.color = ButtonInk(BubbleButton);
+        button.color = BackColor; // as Back: one button color
+        buttonLabel.color = ButtonInk(BackColor);
         if (nextIcon != null) nextIcon.color = buttonLabel.color; // the icons in the label color (dark on a light button)
         backButton.color = BackColor;
         backLabel.color = ButtonInk(BackColor);
@@ -322,6 +322,7 @@ public class TutorialOverlay : MonoBehaviour
     }
 
     // true once per click on Next
+
     public bool ConsumeNext()
     {
         bool clicked = nextClicked;
@@ -773,7 +774,7 @@ public class TutorialOverlay : MonoBehaviour
             DrawSidePicture(step.sidePictures[i], pic);
         }
         if (errorBox != null) errorBox.color = ErrorColor();
-        if (button != null) { button.color = BubbleButton; buttonLabel.color = ButtonInk(BubbleButton); if (nextIcon != null) nextIcon.color = buttonLabel.color; } // the dark buttons in the new theme
+        if (button != null) { button.color = BackColor; buttonLabel.color = ButtonInk(BackColor); if (nextIcon != null) nextIcon.color = buttonLabel.color; } // the dark buttons in the new theme
         if (backButton != null) { backButton.color = BackColor; backLabel.color = ButtonInk(BackColor); if (backIcon != null) backIcon.color = backLabel.color; }
         // object names follow the colors: the box showing now laid out again with the new names (clicks kept), and the red note
         if (step != null && gameObject.activeSelf && text != null && Named(step.text) != text.text)
@@ -940,7 +941,7 @@ public class TutorialOverlay : MonoBehaviour
                     if (step.bubbleBy != null && Union(step.bubbleBy, out var win)) edge = win.xMin - w;
                     var bpos = sideCh == 'A' ? new Vector2(r.center.x - bs.x / 2f, r.yMax + w + style.gap) // above its box, centred (labelSides A)
                         : sideCh == 'R' ? new Vector2(r.xMax + w + style.gap, r.center.y - bs.y / 2f) // right of its box, level with it (labelSides R)
-                        : new Vector2(edge - style.gap - bs.x, r.center.y - bs.y / 2f);
+                        : new Vector2(edge - style.gap * Mathf.Max(0f, step.bubbleGap) - bs.x, r.center.y - bs.y / 2f);
                     FromBottomLeft(bg.rectTransform); Place(bg.rectTransform, new Rect(bpos, bs));
                     bg.color = UIPalette.Current.tutorial;
                     trt.sizeDelta = ps; trt.anchoredPosition = bpos + new Vector2(style.padding, style.padding);
@@ -1136,6 +1137,7 @@ public class TutorialOverlay : MonoBehaviour
         var size = root.rect.size;
         var b = bubbleSize;
         float g = style.gap;
+        if (step != null) g *= Mathf.Max(0f, step.bubbleGap);
 
         if (side == BubbleSide.Auto)
             side = hole.yMin - g - b.y >= g ? BubbleSide.Below

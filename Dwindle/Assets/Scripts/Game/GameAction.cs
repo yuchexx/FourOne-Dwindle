@@ -23,7 +23,7 @@ public struct GameAction
     public string reason;     // LevelEnd: why it ended, e.g. "Every object was delivered!" or "You ended the level."
     public Arrival[] arrivals; // Delivered: everyone the last placement delivered (2 or more = together, which earns a +)
     public int hintStage;     // Hint: the stage now shown (1-3); LevelEnd: the highest stage used (0 = no hints)
-    public int answerStep;    // Hint: on stage 3, how many steps of the answer are shown
+    public int answerStep;    // Hint: on the answer, how many of its presses have played a step
     public bool purple;       // LevelEnd: 3 stars without the answer hint
 }
 

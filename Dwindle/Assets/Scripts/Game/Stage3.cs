@@ -2,9 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-// stage 3 of the hints (the answer), apart from GameManager so its tests (Assets/Editor/Tests) run this very code: the
-// best plan it shows and its numbered steps, following the board to another plan, how each step stands, the tiles whose
-// placing left no way to finish, and the way to take at a junction or door
+// the answer hint's plan: its steps, following the board to another plan, how each step stands, the way at a junction
 public class Stage3
 {
     readonly LevelData level;
@@ -15,9 +13,7 @@ public class Stage3
     public IReadOnlyCollection<Vector2Int> Marked => brokePlan; // for the tests
     public bool OnTrack => onTrack;
 
-    // the plan it starts with, its whole sequence in the plan's own order (tiles already down that fit show as done): the
-    // plan the board fits (on an empty board, the level's answer: the best plan with the fewest steps), or else the
-    // nearest one (the ghosts show where the board differs)
+    // starts on the plan the board fits (empty board: the level's answer), else the nearest one
     public Stage3(LevelData level, PlayerState st)
     {
         this.level = level;
@@ -33,7 +29,7 @@ public class Stage3
     IEnumerable<(int family, int order)> PlansFromThis() => new[] { Plan }.Concat(PlanMatcher.Plans(level).Where(p => p != Plan));
 
     // some best plan can still be finished from here (round: mid-move, the square whose round is being played)
-    bool CanFinish(PlayerState st, Vector2Int? round) =>
+    public bool CanFinish(PlayerState st, Vector2Int? round) =>
         PlanMatcher.Plans(level).Any(p => PlanMatcher.Reachable(level, p.family, p.order, st, round));
 
     // once everything has stopped: stays on a plan that can still be finished, or moves to one. with none, the tile just
@@ -102,21 +98,17 @@ public class Stage3
         return states;
     }
 
-    // the way to take at a junction (here.square) or out of a door (here.door), shown only where that square's step is:
-    // at, the object's square (for a door, the square it went in from). the way of a best plan that can still be
-    // finished (this one first), so following it keeps the tiles light; else of one what has happened so far fits
-    public Dir? Arrow(PlayerState st, string objectName, ArrowRecord here, Vector2Int at, int revealed, Vector2Int round)
+    // the way at a junction or door from a best plan that can still be finished (fresh: answer first); null: none
+    public Dir? Way(PlayerState st, string objectName, ArrowRecord here, Vector2Int round, bool fresh = false)
     {
-        if (!Steps.Take(revealed).Any(s => s.square == at)) return null;
         var picked = st.arrows.TryGetValue(objectName, out var a) ? a : null;
-        foreach (bool finishable in new[] { true, false })
-            foreach (var plan in PlansFromThis())
-            {
-                if (!PlanMatcher.FitsSoFar(level, plan.family, plan.order, st)) continue; // mid-move: what has happened so far
-                if (finishable && !PlanMatcher.Reachable(level, plan.family, plan.order, st, round)) continue;
-                var way = PlanMatcher.ExpectedArrow(level, plan.family, objectName, here, picked);
-                if (way != null) return way;
-            }
-        return PlanMatcher.ExpectedArrow(level, Plan.family, objectName, here, picked);
+        foreach (var plan in fresh ? PlanMatcher.Plans(level) : PlansFromThis()) // fresh: as a first pick would (the answer's plan first), not the one followed so far
+        {
+            if (!PlanMatcher.FitsSoFar(level, plan.family, plan.order, st)) continue; // mid-move: what has happened so far
+            if (!PlanMatcher.Reachable(level, plan.family, plan.order, st, round)) continue;
+            var way = PlanMatcher.ExpectedArrow(level, plan.family, objectName, here, picked);
+            if (way != null) return way;
+        }
+        return null;
     }
 }

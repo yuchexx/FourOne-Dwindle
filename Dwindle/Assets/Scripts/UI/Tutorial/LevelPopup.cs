@@ -36,6 +36,8 @@ public class LevelPopup : MonoBehaviour
         public readonly Dictionary<Vector2Int, TileType> gridTiles = new();
         public List<Turn> turns;                 // runs by different objects: each run's own settings, object and ring in its color
         public int curRun = -1;
+        public bool outlineTile, outlineChosen; public bool keyChosen;  // the hint's still square outline (contrast color): on the first square, or round the picked arrow; keyChosen: just the key on the picked arrow (no outline)
+        public Image hintKey; public TMP_Text hintKeyText; // the picked arrow's key: lights up when it's picked (as the doors pop-up's keys)
     }
 
     // one run of a demo with turns: its door crossing, its stop with arrows, and the door pair it uses (lit meanwhile)
@@ -144,6 +146,7 @@ public class LevelPopup : MonoBehaviour
         new Layout { key = "realplay",  panel = new Vector2(600f, 380f), title = new Vector2(0f, 115f), body = new Vector2(0f, -15f) },                                                // Level 5
         new Layout { key = "groups",    panel = new Vector2(600f, 380f), title = new Vector2(0f, 85f),  body = new Vector2(0f, -15f) },                                                // Level 9
         new Layout { key = "doors",     panel = new Vector2(700f, 700f), title = new Vector2(0f, 300f), body = new Vector2(0f, 200f), demos = new Vector2(0f, -76f) },              // Level 18
+        new Layout { key = "hints",     panel = new Vector2(760f, 630f), title = new Vector2(0f, 260f), body = new Vector2(0f, 125f), demos = new Vector2(0f, -110f), spacing = 300f }, // the first Hint press
     };
 
     string key; RectTransform panelRt, titleRt, bodyRt, buttonRt; List<Demo> list;
@@ -245,9 +248,9 @@ public class LevelPopup : MonoBehaviour
             }
             case "junctions":
                 var plus = One("+", TileType.Cross, new[] { V(-0.5f, 0), V(0, 0), V(0, 0.5f) }); // in from the left, picks up
-                plus.choices = new[] { Dir.N, Dir.E, Dir.S }; plus.chosen = Dir.N;
+                plus.choices = new[] { Dir.N, Dir.E, Dir.S }; plus.chosen = Dir.N; plus.keyChosen = true; // the picked way's key lights up
                 var tee = One("T", TileType.TeeNES, new[] { V(0, -0.5f), V(0, 0), V(0, 0.5f) }); // in from the bottom, picks up (ring on top)
-                tee.choices = new[] { Dir.N, Dir.E }; tee.chosen = Dir.N;
+                tee.choices = new[] { Dir.N, Dir.E }; tee.chosen = Dir.N; tee.keyChosen = true;
                 var br = new Demo { caption = "Bridge" };
                 br.squares.Add((TileType.Bridge, null));
                 br.runs.Add(new[] { new[] { V(-0.5f, 0), V(0.5f, 0) }, new[] { V(0, -0.5f), V(0, 0.5f) } });
@@ -255,6 +258,14 @@ public class LevelPopup : MonoBehaviour
                 return ("Junctions", "+ and T: pick a way.\nBridge: both go straight.", list);
             case "realplay":
                 return ("Now it's real play", "From here on, you plan the roads yourself.\nTry to deliver everyone with as few tiles as you can.\nEach combo earns a +.\nUse it, or keep it for +75 at the end.\nIf you get stuck, press Hint.", list);
+            case "hints": // the first Hint press (and the Hint guide button): what a press does
+            {
+                var tile = One("A tile: placed for you", TileType.CornerWN, new[] { V(-0.5f, 0), V(0, 0), V(0, 0.5f) });
+                tile.outlineTile = true;
+                var way = One("A direction: squared out", TileType.Cross, new[] { V(-0.5f, 0), V(0, 0), V(0, 0.5f) });
+                way.choices = new[] { Dir.N, Dir.E, Dir.S }; way.chosen = Dir.N; way.outlineChosen = true;
+                return ("Hints", "Each press of Hint plays the next step\nof a best plan based on your board.\n\nNo best plan fits? Hint first rewinds\nto the last move where one does.\n\nUndo brings your previous moves back.", list);
+            }
             case "groups":
                 return ("More than three objects", "Now there are more objects to deliver.\nYou choose which ones travel together,\nand which group arrives first.", list);
             case "doors":
@@ -338,6 +349,7 @@ public class LevelPopup : MonoBehaviour
                 view.Show(tile.Value, board.TileColor);
                 if (i == 0) { d.view = view; d.tileColor = board.TileColor; }
             }
+            if (i == 0 && d.outlineTile) Outline(cell.rectTransform, Cell - 4f, board != null ? board.hintFrameWidth : 7f); // over its tile, as the hint squares out the tile it placed
             if (doors != null)
                 foreach (var side in doors)
                 {
@@ -420,6 +432,16 @@ public class LevelPopup : MonoBehaviour
                 var arrowGraphic = button.GetComponent<Graphic>();
                 arrowGraphic.color = RunColors[Mathf.Max(0, run) % RunColors.Length];
                 foreach (var gr in button.GetComponentsInChildren<Graphic>(true)) gr.raycastTarget = false;
+                if ((d.outlineChosen || d.keyChosen) && dir == d.chosen) // its key (W A S D) on top, upright; the hint's outline round it too (outlineChosen)
+                {
+                    float s = Cell * 0.25f * 1.6f, k = s; // the key box as wide as the outline
+                    if (d.outlineChosen) Outline(rt, s, Mathf.Max(3f, s * 0.12f));
+                    var key = Box("HintKey", rt, new Vector2(0f, s / 2f + k / 2f + s * 0.08f), Vector2.one * k, UIPalette.Current.contrastColor);
+                    key.rectTransform.localEulerAngles = new Vector3(0f, 0f, -DirUtil.Angle(dir));
+                    var letter = Text("Letter", key.rectTransform, Vector2.zero, Vector2.one * k, dir switch { Dir.N => "W", Dir.E => "D", Dir.S => "S", _ => "A" }, k * 0.5f, font, UIPalette.BestText(UIPalette.Current.contrastColor));
+                    letter.alignment = TextAlignmentOptions.Center; letter.fontStyle = FontStyles.Bold;
+                    d.hintKey = key; d.hintKeyText = letter;
+                }
                 button.gameObject.SetActive(false);
                 d.arrows.Add((dir, rt, run));
             }
@@ -520,7 +542,13 @@ public class LevelPopup : MonoBehaviour
         {
             if (ar >= 0 && ar != d.curRun) continue; // another run's arrows
             rt.gameObject.SetActive(stopped);
-            rt.localScale = Vector3.one * (dir == d.chosen && k >= 0.45f ? 1.25f : 1f); // the picked one, as if pressed
+            rt.localScale = Vector3.one * (dir == d.chosen && k >= 0.45f && !d.outlineChosen && !d.keyChosen ? 1.25f : 1f); // (an outlined one stays still) // the picked one, as if pressed
+        }
+        if (d.hintKey != null) // its key: the accent at rest, the Continue color once picked (as PaintKeys)
+        {
+            var p = UIPalette.Current; Color cap = p.accent, lit = UIPalette.LightVersion ? p.Get(UIPalette.Role.MainButton) : p.contrastColor;
+            bool on = stopped && k >= 0.45f;
+            d.hintKey.color = on ? lit : cap; d.hintKeyText.color = on ? UIPalette.BestText(lit) : UIPalette.WhiteOn(cap);
         }
         if (stopped && k >= 0.45f) litWay = d.chosen; // its key too (PaintKeys)
         if (d.cellBg != null) d.cellBg.color = stopped ? d.highlight : d.cellColor;
@@ -570,6 +598,15 @@ public class LevelPopup : MonoBehaviour
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = pos; rt.sizeDelta = size;
         return rt;
+    }
+
+    // a still square frame of side s, w thick, centred in parent, in the contrast color (as the board's hint outlines)
+    static void Outline(RectTransform parent, float s, float w)
+    {
+        foreach (var (pos, size) in new[] {
+            (new Vector2(0f, (s - w) / 2f), new Vector2(s, w)), (new Vector2(0f, -(s - w) / 2f), new Vector2(s, w)),
+            (new Vector2(-(s - w) / 2f, 0f), new Vector2(w, s - 2f * w)), (new Vector2((s - w) / 2f, 0f), new Vector2(w, s - 2f * w)) })
+            Box("HintFrame", parent, pos, size, UIPalette.Current.contrastColor).raycastTarget = false;
     }
 
     static Image Box(string name, Transform parent, Vector2 pos, Vector2 size, Color color)

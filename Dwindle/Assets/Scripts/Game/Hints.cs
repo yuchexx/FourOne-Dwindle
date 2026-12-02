@@ -1,26 +1,22 @@
 using System.Linq;
 
-// the hint button's two stages for the level being played (GameManager.Hints.cs uses them):
-//   1. the delivery order of the plan closest to the board: who arrives first and who together, and where groups meet,
-//      with how many tiles the best plans use
-//   2. the answer: that plan's tiles as numbered ghosts, one more each press
-// stage 2 costs the purple stars. undo never changes the hints; restarting, replaying or leaving the level clears them.
-// (there used to be three: the tile count alone came first. comments elsewhere that say "stage 3", and the Stage3
-// class, mean the answer; "stage 2" there means the order)
+// the level's hints: each press plays the answer's next step; purple stars stay under a quarter of its steps (Stage 2 = the answer)
 public class Hints
 {
     public const int Stages = 2;
     public int Stage { get; set; }    // 0 = none used yet
-    public int Revealed { get; set; } // the answer: how many ghosts have been shown
-    public bool PurpleLost => Stage >= Stages;
+    public int Presses { get; set; }  // the answer's presses that did a step (not counting ones that only showed it again)
+    public int Limit { get; set; }    // the most presses that keep the purple stars
+    public bool PurpleLost => Stage >= Stages && Presses > Limit;
 
-    public void Clear() { Stage = 0; Revealed = 0; }
+    public void Clear() { Stage = 0; Presses = 0; }
 
-    public static int TilesLeft(LevelData l)
+    // under a quarter of the answer's steps (its tiles and the arrows it picks): 4 steps -> 0, 8 -> 1, 13 -> 3
+    public static int LimitFor(LevelData l)
     {
         var s = l.solution;
-        if (s == null) return -1;
-        int earned = s.families[s.answerFamily].orders[s.answerOrder].deliveries.Count(d => d.objects.Length >= 2);
-        return l.inventory.Values.Sum() + earned - l.bestTiles;
+        if (s == null) return 0;
+        int steps = l.bestTiles + s.families[s.answerFamily].roads.Sum(r => r.choices?.Length ?? 0);
+        return System.Math.Max(0, (steps - 1) / 4);
     }
 }

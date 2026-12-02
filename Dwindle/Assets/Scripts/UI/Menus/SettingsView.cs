@@ -20,7 +20,7 @@ public class SettingsView : MonoBehaviour
     public Toggle unlockAllToggle;
     public Toggle compactSupplyToggle; // the supply shows only this level's tiles (and the +)
     public Toggle showTutorialsToggle;
-    public Toggle hintTipsToggle; // hovering a stage 2 hint mark says what it means
+    public Toggle hintRewindToggle; // a hint that goes back plays the rewind (off: snaps back)
     [Header("Reset progress: the button opens the confirm pop-up; its buttons call ConfirmReset and CloseResetConfirm")]
     public Button resetProgressButton;
     public GameObject resetConfirmPanel;
@@ -72,7 +72,7 @@ public class SettingsView : MonoBehaviour
         });
         if (compactSupplyToggle != null) compactSupplyToggle.onValueChanged.AddListener(on => game.CompactSupply = on);
         if (showTutorialsToggle != null) showTutorialsToggle.onValueChanged.AddListener(on => game.ShowTutorials = on);
-        if (hintTipsToggle != null) hintTipsToggle.onValueChanged.AddListener(on => game.ShowHintTips = on);
+        if (hintRewindToggle != null) hintRewindToggle.onValueChanged.AddListener(on => Session.showHintRewind = on);
         if (resetProgressButton != null) resetProgressButton.onClick.AddListener(() => { if (resetConfirmPanel != null) resetConfirmPanel.SetActive(true); });
         CloseResetConfirm();
     }
@@ -202,7 +202,7 @@ public class SettingsView : MonoBehaviour
         unlockAllToggle.SetIsOnWithoutNotify(game.UnlockAll);
         if (compactSupplyToggle != null) compactSupplyToggle.SetIsOnWithoutNotify(game.CompactSupply);
         if (showTutorialsToggle != null) showTutorialsToggle.SetIsOnWithoutNotify(game.ShowTutorials);
-        if (hintTipsToggle != null) hintTipsToggle.SetIsOnWithoutNotify(game.ShowHintTips);
+        if (hintRewindToggle != null) hintRewindToggle.SetIsOnWithoutNotify(Session.showHintRewind);
         ShowPlacement();
         CloseResetConfirm();
         panel.SetActive(true);

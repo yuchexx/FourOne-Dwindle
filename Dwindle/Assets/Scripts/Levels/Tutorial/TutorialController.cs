@@ -126,6 +126,9 @@ public class TutorialController : MonoBehaviour
     // showing (the level title's Skip tutorial shows meanwhile)
     public bool GuideGoing => running != null || (coach != null && !coachTaught) || endPlaying != null;
 
+    public bool BoxSkips => running != null && runOwnSkip; // no Skip by the title for this guide
+    bool runOwnSkip;
+
     // Settings > Tutorials turned off mid-level: the guide ends now, and no coach or level-end steps wait in other levels
     public void TurnOff(GameManager g, int levelIndex) { EndGuide(g, levelIndex); parked.Clear(); endOwed.Clear(); }
 
@@ -174,6 +177,7 @@ public class TutorialController : MonoBehaviour
     // Stop stops all of it
     IEnumerator Run(List<TutorialStep> steps, System.Action<GameManager> after)
     {
+        runOwnSkip = steps.Exists(s => s.ownSkip);
         bool cameBack = false; // this step shows again after a Back: its delay was waited for the first time
         for (int i = 0; i < steps.Count; i++)
         {

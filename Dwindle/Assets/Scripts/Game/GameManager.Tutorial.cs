@@ -169,7 +169,7 @@ public partial class GameManager
     // the current theme, Button Gap right of the Tutorial button, or Title Button Gap right of the title's text
     void PlaceSkipButton()
     {
-        bool show = tutorial != null && level != null && tutorial.GuideGoing && !(TutorialOverlay.HideWhile?.Invoke() ?? false);
+        bool show = tutorial != null && level != null && tutorial.GuideGoing && !tutorial.BoxSkips && !(TutorialOverlay.HideWhile?.Invoke() ?? false); // not while the guide has its own Skip in its box
         if (show && skipButton == null && !MakeSkipButton()) return;
         if (skipButton == null) return;
         var hrt = (RectTransform)skipButton.transform.parent;
@@ -369,7 +369,7 @@ public partial class GameManager
         PlaceTutorialButton();
     }
 
-    void LateUpdate() { PlaceTutorialButton(); PlaceSkipButton(); PlayHintSound(); }
+    void LateUpdate() { PlaceTutorialButton(); PlaceSkipButton(); }
 
     // each frame, as the title's text (and so its width) changes with the level: its left edge Title Button Gap
     // right of where the text ends, level with the title's middle

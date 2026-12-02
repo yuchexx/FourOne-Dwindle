@@ -435,10 +435,10 @@ public partial class BoardView : MonoBehaviour
                 if (lines.TryGetValue(o.spec, out var line) && line != null)
                     foreach (var g in line.GetComponentsInChildren<Graphic>(true)) { var c = o.spec.color; c.a = g.color.a; g.color = c; }
         }
-        if (askingObject != null) // the arrows up now too, in the asking object's new color (the hinted one pulses from it)
+        if (askingObject != null) // the arrows up now too, in the asking object's new color
         {
             arrowColor = askingObject.spec.color;
-            foreach (var g in arrowGraphics.Values) if (g != null && g != hintedArrow) g.color = arrowColor;
+            foreach (var g in arrowGraphics.Values) if (g != null) g.color = arrowColor;
         }
     }
 
@@ -753,18 +753,18 @@ public partial class BoardView : MonoBehaviour
     }
 
     // the object waits at the center of a + or T tile or a door, with one arrow per way it may go
-    public IEnumerator AskDirection(MovingObject o, List<Dir> options, Dir? hinted = null)
+    public IEnumerator AskDirection(MovingObject o, List<Dir> options)
     {
         var cellBg = Cells[o.pos.x, o.pos.y].view.background;
         cellBg.color = CrossHighlight;
         askingBg = cellBg; // a theme change meanwhile repaints it in the new contrast (RepaintTheme)
-        yield return AskDirectionAt(o, CellPos(o.pos), options, hinted);
+        yield return AskDirectionAt(o, CellPos(o.pos), options);
         askingBg = null;
         cellBg.color = CellColor(Cells[o.pos.x, o.pos.y]);
     }
 
-    // arrows around a point. hinted: the stage 3 hint's way, whose arrow pulses in the Hint color
-    public IEnumerator AskDirectionAt(MovingObject o, Vector2 center, List<Dir> options, Dir? hinted = null)
+    // arrows around a point (the answer hint outlines one later, SetHintedArrow)
+    public IEnumerator AskDirectionAt(MovingObject o, Vector2 center, List<Dir> options)
     {
         UIBuilder.Clear(choicesRoot);
         StopShake();
@@ -772,7 +772,7 @@ public partial class BoardView : MonoBehaviour
         arrowColor = o.spec.color;
         askingObject = o;
         pickedDirection = null;
-        hintedArrow = null;
+        hintedArrow = null; arrowFrame.Clear();
         foreach (var d in options)
         {
             var dir = d; // copy for the click handler below
@@ -782,12 +782,13 @@ public partial class BoardView : MonoBehaviour
             rt.anchoredPosition = center + (Vector2)DirUtil.Offset(d) * CellSize * 0.39f; // that way
             rt.localEulerAngles = new Vector3(0, 0, DirUtil.Angle(d)); // the prefab's arrow points up
             button.GetComponent<Graphic>().color = o.spec.color;
-            if (hinted == d) hintedArrow = button.GetComponent<Graphic>();
             arrowGraphics[d] = button.GetComponent<Graphic>();
             button.onClick.AddListener(() => pickedDirection = dir);
+            var hover = button.gameObject.AddComponent<ButtonHover>(); // under the mouse: lighter, as the game's buttons (stronger: it's small)
+            hover.lighten = arrowHoverLighten;
             var relay = button.gameObject.AddComponent<HoverRelay>(); // show tile breaks: what this arrow would break
-            relay.onEnter = () => arrowHovered?.Invoke(dir);
-            relay.onExit = () => arrowHovered?.Invoke(null);
+            relay.onEnter = () => { arrowHovered?.Invoke(dir); rt.localScale = Vector3.one * arrowHoverScale; }; // and a little bigger
+            relay.onExit = () => { arrowHovered?.Invoke(null); rt.localScale = Vector3.one; };
         }
 
         while (pickedDirection == null) // wait for a click, or an arrow key / WASD
@@ -797,7 +798,7 @@ public partial class BoardView : MonoBehaviour
             else if (key != null && arrowGraphics.Values.Any(UIBuilder.Clickable)) ShakeArrows(o); // a way it can't go: the object and its arrows shake (not while something covers them)
             yield return null;
         }
-        hintedArrow = null;
+        hintedArrow = null; arrowFrame.Clear();
         StopShake(); // picked mid-shake: the object goes from where it rests
 
         UIBuilder.Clear(choicesRoot);
@@ -833,7 +834,7 @@ public partial class BoardView : MonoBehaviour
         UIBuilder.Clear(choicesRoot);
         StopShake();
         arrowGraphics.Clear();
-        hintedArrow = null;
+        hintedArrow = null; arrowFrame.Clear();
         askingObject = null;
         arrowHovered?.Invoke(null); // its marks go with it
     }
@@ -846,13 +847,6 @@ public partial class BoardView : MonoBehaviour
     Color arrowColor;
     MovingObject askingObject; // the object whose arrows are up (null: none), so a theme change can recolor them (RepaintObjects)
 
-    // a hint used while the arrows show (stage 3, or hidden or shown again): the arrow it points to now pulses
-    public void SetHintedArrow(Dir? way)
-    {
-        if (hintedArrow != null) hintedArrow.color = arrowColor;
-        hintedArrow = way is Dir d && arrowGraphics.TryGetValue(d, out var g) ? g : null;
-    }
-
     public bool IsDoor(GameObject go) => go != null && doorViews.Any(v => go.transform.IsChildOf(v.bar) || go.transform.IsChildOf(v.badge));
     public bool OnSquare(GameObject go) => go != null && go.transform.IsChildOf(cellsRoot); // squares have a Button, for clicks
 
@@ -861,6 +855,9 @@ public partial class BoardView : MonoBehaviour
     [Min(0f)] public float arrowShakeSeconds = 0.35f;
     [Tooltip("How far they shake, as a share of a square")]
     [Min(0f)] public float arrowShakeDistance = 0.08f;
+    [Tooltip("Under the mouse, an arrow: how much lighter (the game's buttons use 0.22), and how much bigger")]
+    [Range(0f, 1f)] public float arrowHoverLighten = 0.35f;
+    [Min(1f)] public float arrowHoverScale = 1.15f;
     Coroutine arrowShake;
     Vector2? choicesHome; // where the arrows' root rests
     RectTransform shaking; // the object shaking with them, and where it rests

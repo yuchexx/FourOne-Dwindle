@@ -19,6 +19,7 @@ public class Snapshot
     public GameAction action; // that placement or take-back, as ActionDone reported it (for analytics: what an undo takes back)
     public BoardView.Rewind rewind; // the moves the placement after this snapshot caused, for undo to play backwards
     public List<ChoicePoint> choices = new List<ChoicePoint>(); // the arrow questions its round asked, oldest first (undo by step)
+    public bool hinted; // the placement after it was a hint's (its square gets the outline)
 }
 
 // an arrow question in a round (a + or T, or a door with two ways out), saved just before the arrows showed, so undo
@@ -59,4 +60,8 @@ public class UndoHistory
     public Snapshot Peek() => snapshots.Peek();
     public Snapshot Pop() => snapshots.Pop();
     public void Clear() => snapshots.Clear();
+    public bool Contains(Snapshot s) => s != null && snapshots.Contains(s);
+    // the whole history, oldest first, and put back (an answer hint undone as one step)
+    public Snapshot[] Saved() => snapshots.Reverse().ToArray();
+    public void PutBack(Snapshot[] oldestFirst) { snapshots.Clear(); foreach (var s in oldestFirst) snapshots.Push(s); }
 }

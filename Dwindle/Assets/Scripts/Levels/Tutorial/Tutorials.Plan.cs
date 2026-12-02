@@ -498,302 +498,39 @@ public static partial class Tutorials
         };
     }
 
-    // ---- the hint guide: what each hint stage shows. plays by itself the first time a stage opens (saved), and again
-    // from the Hint help button. each step frames what it talks about; a step with nothing to frame now is left out ----
+    // ---- the hint guide after the Hints pop-up: Settings on Show hint rewind, then the Hint guide button ----
 
-    public static List<TutorialStep> HintGuide(GameManager game, HintButton hb, int stage)
+    public static List<TutorialStep> HintGuide(GameManager game, HintButton hb)
     {
-        var steps = new List<TutorialStep>();
-        var board = game.board;
-        if (stage == 1)
+        var steps = new List<TutorialStep>
         {
-            // as stage 2's: every box beside the boards (left, level with their middle), 420 wide, no Back; only what
-            // the step is about framed; an example drawn in the box when the real thing isn't on the board
-            const float wide1 = 420f;
-            TutorialStep Side(string text, params Func<RectTransform>[] targets)
+            new TutorialStep
             {
-                var st = new TutorialStep { text = text, targets = targets, bubbleWidth = wide1, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true };
-                steps.Add(st);
-                return st;
-            }
-            Side("Hints come in two stages.\n1st press: the delivery order and where objects meet.\n2nd press: the answer, tile by tile.\nBoth follow one of the best plans,\nand update with your board.")
-                .bubbleWidth = -1f; // as wide as its longest line: no wrapping
-            if (hb != null && hb.OrderRect != null)
-            {
-                var order = Side("Look at the line under your tiles:\nit's the order to deliver in.\nEach object dims once it's delivered.", () => hb.OrderRect);
-                order.bubble = BubbleSide.Above; order.bubbleBy = null; // right above the order line
-                order.bubbleWidth = -1f; // as wide as its longest line: "...once it's delivered." on one line
-            }
-            // the meeting square, decided when the step comes up (a delivery can finish it meanwhile): the real one framed,
-            // with who meets there; otherwise an example
-            string Who(int number)
-            {
-                var names = new List<string>(); foreach (var bd in game.HintBadges) if (bd.number == number) names.Add(bd.objectName);
-                return names.Count <= 1 ? string.Join("", names) : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
-            }
-            var meet = Side("Look at this square's border:\nit's made of the colors of Red and Blue.\nThis is where they meet in the delivery step,\nso they're delivered together.");
-            meet.pictureHeight = 110f; meet.drawPicture = box => JunctionPicture(game, box, false);
-            meet.chooseWhenShown = () => board.GuideJunction == null ? null : new TutorialStep
-            {
-                text = $"Look at this square's border:\nit's made of the colors of {Who(board.GuideJunctionNumber)}.\nThis is where they meet in the delivery step,\nso they're delivered together.",
-                targets = new Func<RectTransform>[] { () => board.GuideJunction },
-                bubbleWidth = wide1, bubble = BubbleSide.Right, bubbleBy = new Func<RectTransform>[] { () => board.GuideJunction }, keepSide = true, // right of the framed square
-            };
-            var tile = Side("Look at the faint tile changing on this square, like this:\na +, a T, a bridge.\nThat means a junction tile goes there;\nwhich one, and which way it turns, is up to you.");
-            tile.pictureHeight = 110f; tile.drawPicture = box => JunctionPicture(game, box, true);
-            tile.bubbleWidth = -1f; // as wide as its longest line: no wrapping
-            tile.chooseWhenShown = () => board.GuideJunction == null ? null : new TutorialStep
-            {
-                text = "Look at the faint tile changing on this square:\na +, a T, a bridge.\nThat means a junction tile goes here;\nwhich one, and which way it turns, is up to you.",
-                targets = new Func<RectTransform>[] { () => board.GuideJunction },
-                bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
-                bubbleWidth = -1f, // as wide as its longest line: "...goes here;" on one line
-            };
-            if (board.GuideRing != null) // the ring and the junction both lit, and hovering them shows their tips
-            {
-                var hover = Side("Hover a ring or a junction for details.", () => board.GuideRing, () => board.GuideJunction);
-                hover.hoverHints = true;
-                hover.bubbleWidth = -1f; // one line
-                hover.bubbleBy = new Func<RectTransform>[] { () => board.GuideRing }; // by the ring's frame
-                hover.onShow = () => hover.bubble = AwayFrom(board.GuideRing, board.GuideJunction); // on the ring's far side from the junction, so its frame stays clear
-            }
-            ButtonSteps(steps, hb);
-        }
-        else
-        {
-            // every stage 2 box beside the boards (left, level with their middle), wider than stage 1's
-            const float wide = 420f;
-            void Beside(string text, params Func<RectTransform>[] targets) =>
-                steps.Add(new TutorialStep { text = text, targets = targets, bubbleWidth = wide, bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true }); // no Back: one of these steps is done on the board
-            const string Badge = "<link=\"badge\"><color=#FFFFFF>accent</color></link>"; // drawn like a number badge: white on an accent box
-            Beside("The answer updates with your board:\nit switches to another best plan as you play.");
-            steps[steps.Count - 1].bubbleWidth = -1f; // as wide as its longest line: "...your board:" on one line
-            // the tile part, by what the board shows now (so a replay never waits for something that can't happen):
-            //   a ghost shown and not placed: place it (do it); none shown but more to reveal: press Hint first (do it),
-            //   then place it; every step shown and placed: an example picture instead (read)
-            bool ghostShown = board.GuideGhostCell != null;
-            if (ghostShown || !game.HintAnswerDone)
-            {
-                if (!ghostShown)
-                    steps.Add(new TutorialStep
-                    {
-                        text = "Press Hint to show the next tile of the plan.",
-                        targets = hb != null ? new Func<RectTransform>[] { () => (RectTransform)hb.transform } : null,
-                        bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true, bubbleWidth = wide,
-                        doneWhen = a => a.kind == GameActionKind.Hint,
-                    });
-                Vector2Int? c = null; TileType? want = null; // the ghost to place, taken as the step shows (it may only just have appeared)
-                steps.Add(new TutorialStep
-                {
-                    text = "Look at the faint tile on this square:\nit's the next tile of the plan.\nPlace it here.",
-                    targets = new Func<RectTransform>[] { () => board.GuideGhost },
-                    bubble = BubbleSide.TopLeft, bubbleBy = Frames(game), keepSide = true,
-                    bubbleWidth = -1f, // as wide as its longest line: "...on this square:" on one line
-                    onShow = () => { c = board.GuideGhostCell; want = board.GuideGhostTile; },
-                    doneWhen = a => a.kind == GameActionKind.PlaceTile && c != null && game.GridCell(a.board, a.square) == c.Value && a.tile == want,
-                    // any other placement is taken back (it could knock the board off the plan, and the ghosts would go)
-                    wrong = a => a.kind != GameActionKind.PlaceTile || c == null || (game.GridCell(a.board, a.square) == c.Value && a.tile == want) ? null
-                        : game.GridCell(a.board, a.square) == c.Value ? "That's a different tile, so it's taken back.\nPlace the one shown on this square."
-                        : "That's taken back for now.\nPlace the shown tile on this square first.",
-                });
-                // read: its number now, filled in the accent color (the frame shows the look)
-                steps.Add(new TutorialStep
-                {
-                    // each line led by a number badge as the board draws it (TutorialOverlay: rnum still in the accent color, pnum pulsing),
-                    // taller than a line: the lines spaced out for it, its words in its middle; MMM holds its width
-                    text = "<line-height=160%>Look at its number:\n<link=\"rnum\"><color=#00000000>MMM</color></link> This color means it's placed right.\n<link=\"pnum\"><color=#00000000>MMM</color></link> Pulsing means the right tile at the wrong moment.",
-                    targets = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null },
-                    bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null }, keepSide = true, // left of the framed number
-                    bubbleWidth = -1f, // as wide as its longest line: no wrapping
-                    delay = 0.6f, // the tile is placed and the objects move first
-                });
-            }
-            else
-            {
-                Beside($"Look at the faint tile with a number, like this:\nit's the next tile of the plan, shown with each press.\nPlaced right, its number turns into a filled {Badge} square.\nIf it pulses instead, it's the right tile at the wrong moment.\nThe numbers suggest an order; any order that still works is fine.");
-                steps[steps.Count - 1].pictureHeight = 110f;
-                steps[steps.Count - 1].drawPicture = box => GhostPicture(game, box);
-            }
-            // the arrow, decided when the step comes up (a tile placed earlier in the guide can bring arrows up): a do-it step
-            // on the real arrows when they're up; otherwise an example drawn in the box
-            Beside($"Look at the arrows at a junction, like this:\none pulses in the {HintWord}.\nThat's the way the plan goes,\nso pick it to stay on the plan.");
-            steps[steps.Count - 1].pictureHeight = 120f;
-            steps[steps.Count - 1].drawPicture = box => ArrowPicture(game, box);
-            steps[steps.Count - 1].chooseWhenShown = () => board.HintedArrowRect != null ? ArrowStep(game) : null; // the real arrows if they're up (do it), else the example; either way the arrows are taught here, once
-            const string Star = "<link=\"pstar\"><color=#00000000>MMMM</color></link>"; // drawn as the purple star itself (the letters only hold its place)
-            Beside($"Using the answer gives up the {Star} on this try.\nReplay without the answer to earn the {Star}.");
-            ButtonSteps(steps, hb);
-        }
-        if (steps.Count > 0) steps[steps.Count - 1].buttonText = "Got it";
+                text = "Can turn this off to skip\nthe rewind animation.",
+                targets = ToggleRow(game, () => game.menu?.settings?.hintRewindToggle),
+                labels = new[] { (new[] { SettingsPart(game, "CloseButton") }, "Close Settings when done,\nor click outside it.") },
+                labelsAsBoxes = true, labelSides = "L", // its own guide box, left of the close button
+                bubble = BubbleSide.Right, bubbleBy = new[] { SettingsPart(game, null) }, keepSide = true, // right of the Settings window, level with the framed row
+                alignTop = () => game.menu?.settings?.hintRewindToggle != null ? (RectTransform)game.menu.settings.hintRewindToggle.transform : null,
+                bubbleGap = 0.3f, // close to the window
+                onShow = () => { game.menu?.ShowSettings(); game.menu?.settings?.ShowPageOf(game.menu.settings.hintRewindToggle); },
+                until = () => !SettingsOpen(game),
+                hideWhen = () => game.menu?.settings?.hintRewindToggle != null && !game.menu.settings.hintRewindToggle.gameObject.activeInHierarchy, // another tab: hidden till its page is back
+                ownSkip = true, // no Skip by the title
+            },
+        };
+        if (hb != null && hb.GuideRect != null)
+            steps.Add(new TutorialStep { text = "Press Hint guide to see this again.", targets = new Func<RectTransform>[] { () => hb.GuideRect }, bubble = BubbleSide.Right, keepSide = true, onShow = () => hb.HoldOpen(true), buttonText = "Done", ownSkip = true });
         return steps;
     }
 
-    // the side of `from` that faces away from `other` (mostly across or mostly up and down, whichever is further):
-    // a box there stays clear of `other`. Right when either is missing
-    static BubbleSide AwayFrom(RectTransform from, RectTransform other)
+    // a Settings row (its toggle's row) and its parts, framed together
+    static Func<RectTransform>[] ToggleRow(GameManager game, Func<UnityEngine.UI.Toggle> toggle)
     {
-        if (from == null || other == null) return BubbleSide.Right;
-        Vector2 d = from.position - other.position;
-        return Mathf.Abs(d.x) >= Mathf.Abs(d.y) ? (d.x >= 0 ? BubbleSide.Right : BubbleSide.Left)
-            : (d.y >= 0 ? BubbleSide.Above : BubbleSide.Below);
+        RectTransform Row() => toggle() != null ? (RectTransform)toggle().transform : null;
+        var parts = new List<Func<RectTransform>> { Row };
+        for (int i = 0; i < 6; i++) { int k = i; parts.Add(() => Row() != null && k < Row().childCount ? Row().GetChild(k) as RectTransform : null); }
+        return parts.ToArray();
     }
 
-    // the example: a square with a + on it, an object in the middle and its three arrows, the right one pulsing between
-    // the object's color and the accent, the square lit as when the game asks (as the board draws them)
-    static void ArrowPicture(GameManager game, RectTransform box)
-    {
-        var board = game.board;
-        bool light = UIPalette.LightVersion; // the light color version: white and the theme color, so it shows on the guide box
-        var accent = UIPalette.Current.accent;
-        const float cell = 100f;
-        // a slim border under it, a darker contrast color (wide enough for the arrows)
-        var frame = new GameObject("Board", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-        frame.transform.SetParent(box, false);
-        frame.rectTransform.sizeDelta = Vector2.one * (cell + 2f * 8f);
-        frame.color = light ? Color.white : UIPalette.ContrastShade(0.15f); // a darker contrast color (light color version: the light one)
-        frame.raycastTarget = false;
-        var sq = new GameObject("Square", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-        sq.transform.SetParent(box, false);
-        sq.rectTransform.sizeDelta = Vector2.one * (cell - 4f);
-        sq.color = board.CrossHighlight; // as a junction waits in the game
-        sq.raycastTarget = false;
-        if (board.tilePrefab != null)
-        {
-            var tile = UnityEngine.Object.Instantiate(board.tilePrefab, sq.transform);
-            var trt = (RectTransform)tile.transform;
-            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
-            tile.Show(TileType.Cross, light ? accent : board.TileColor);
-            foreach (var g in tile.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.raycastTarget = false;
-        }
-        var red = ObjectColors.Red; // the object and its arrows in its own color
-        if (board.objectPrefab != null)
-        {
-            var o = UnityEngine.Object.Instantiate(board.objectPrefab, box);
-            o.Setup(red, 60f); o.Rect.localScale = Vector3.one * (cell * board.objectSize / 60f);
-            o.Face(Dir.N);
-            foreach (var g in o.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.raycastTarget = false;
-        }
-        if (board.arrowButtonPrefab != null)
-            foreach (var d in new[] { Dir.N, Dir.E, Dir.W })
-            {
-                var b = UnityEngine.Object.Instantiate(board.arrowButtonPrefab, box);
-                b.enabled = false;
-                var rt = (RectTransform)b.transform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.sizeDelta = Vector2.one * cell * 0.25f;
-                var off = DirUtil.Offset(d);
-                rt.anchoredPosition = new Vector2(off.x, off.y) * cell * 0.39f;
-                rt.localEulerAngles = new Vector3(0, 0, DirUtil.Angle(d));
-                var g = b.GetComponent<UnityEngine.UI.Graphic>();
-                g.color = red;
-                foreach (var gr in b.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) gr.raycastTarget = false;
-                if (d == Dir.E) { var p = b.gameObject.AddComponent<GuidePulse>(); p.target = g; p.from = red; p.to = UIPalette.Current.HintArrow; p.seconds = board.hintPulseSeconds; } // the one to pick: pulses as the board's hinted arrow
-            }
-    }
-
-    // the example meeting square: an empty square with a frame half red, half blue (as the board splits it), and with
-    // cycling on, the faint junction ghost turning through +, T and bridge
-    static void JunctionPicture(GameManager game, RectTransform box, bool cycling)
-    {
-        var board = game.board;
-        const float cell = 96f, w = 7f;
-        var sq = new GameObject("Square", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-        sq.transform.SetParent(box, false);
-        sq.rectTransform.sizeDelta = Vector2.one * cell;
-        sq.color = board.CellBase; sq.raycastTarget = false;
-        if (cycling && board.tilePrefab != null)
-        {
-            var t = UnityEngine.Object.Instantiate(board.tilePrefab, sq.transform);
-            var trt = (RectTransform)t.transform;
-            trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
-            foreach (var g in t.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.raycastTarget = false;
-            var cyc = t.gameObject.AddComponent<GuideTileCycle>();
-            cyc.view = t; cyc.color = Color.Lerp(board.CellBase, UIPalette.Current.HintPath, board.junctionGhostStrength); cyc.seconds = board.junctionCycleSeconds;
-        }
-        var red = ObjectColors.Red; var blue = ObjectColors.Blue;
-        Color Soft(Color c) => Color.Lerp(board.CellBase, c, board.junctionBorderStrength);
-        void Bar(Vector2 pos, Vector2 size, Color c)
-        {
-            var b = new GameObject("Bar", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-            b.transform.SetParent(sq.transform, false);
-            b.rectTransform.anchoredPosition = pos; b.rectTransform.sizeDelta = size; b.color = Soft(c); b.raycastTarget = false;
-        }
-        float h = cell / 2f;
-        Bar(new Vector2(cell / 4f, h - w / 2f), new Vector2(h, w), blue);   // top, right half
-        Bar(new Vector2(h - w / 2f, 0f), new Vector2(w, cell - 2 * w), blue); // right side
-        Bar(new Vector2(cell / 4f, -h + w / 2f), new Vector2(h, w), blue);  // bottom, right half
-        Bar(new Vector2(-cell / 4f, h - w / 2f), new Vector2(h, w), red);   // top, left half
-        Bar(new Vector2(-h + w / 2f, 0f), new Vector2(w, cell - 2 * w), red); // left side
-        Bar(new Vector2(-cell / 4f, -h + w / 2f), new Vector2(h, w), red);  // bottom, left half
-    }
-
-    // both stages' last steps: Hide, then Hint guide, one button at a time, each box right beside its button, the
-    // drop-down held open
-    static void ButtonSteps(List<TutorialStep> steps, HintButton hb)
-    {
-        if (hb == null) return;
-        foreach (var (say, button) in new (string, Func<RectTransform>)[] {
-            ("Hide or show hints any time.", () => hb.HideRect),
-            ("Press Hint guide to see this guide again if needed.\nHave fun!", () => hb.GuideRect) })
-        {
-            if (button() == null) continue;
-            steps.Add(new TutorialStep { text = say, targets = new[] { button }, bubbleWidth = 420f, bubble = BubbleSide.Right, keepSide = true, onShow = () => hb.HoldOpen(true) });
-        }
-    }
-
-    // "hint color" in a box of the hinted arrow's pulse color (TutorialOverlay draws it), its word white (black on a light
-    // one). <nobr> keeps it on one line (a box can't wrap)
-    static string HintWord => $"<link=\"hint\"><color=#{ColorUtility.ToHtmlStringRGB(UIPalette.WhiteOn(UIPalette.Current.HintArrow))}><nobr>hint color</nobr></color></link>";
-
-    // the answer's arrow, on the board (do it): pick the pulsing arrow; another way is taken back to the arrows, with a note
-    static TutorialStep ArrowStep(GameManager game)
-    {
-        Dir? way = null; // the pulsing arrow's way, taken as the step shows
-        bool gone = false; // no arrows by the time it shows (it waited behind another guide): it ends at once
-        return new TutorialStep
-        {
-            text = $"Look at the arrows:\none pulses in the {HintWord}.\nThat's the way the plan goes,\nso pick it to stay on the plan.",
-            targets = new Func<RectTransform>[] { () => game.board.HintedArrowRect },
-            bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => game.board.HintedArrowRect }, keepSide = true, bubbleWidth = 420f, // left of the framed arrow
-            onShow = () => { way = game.board.HintedWay; gone = game.board.HintedArrowRect == null; },
-            until = () => gone,
-            doneWhen = a => a.kind == GameActionKind.ChooseDirection && (way == null || a.direction == way.Value),
-            wrong = a => a.kind == GameActionKind.ChooseDirection && way != null && a.direction != way.Value ? "That's not the pulsing arrow, so it's taken back.\nPick the pulsing one." : null,
-            wrongBackToArrows = true,
-        };
-    }
-
-    // the example for a replay with every step placed: a ghost tile with its number (Hint color), then the same tile placed
-    // right with its number filled in the accent color
-    static void GhostPicture(GameManager game, RectTransform box)
-    {
-        var board = game.board;
-        const float cell = 90f;
-        void Square(float x, Color tileColor, Color badgeColor)
-        {
-            var sq = new GameObject("Square", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-            sq.transform.SetParent(box, false);
-            sq.rectTransform.sizeDelta = Vector2.one * (cell - 4f);
-            sq.rectTransform.anchoredPosition = new Vector2(x, 0f);
-            sq.color = board.CellBase; sq.raycastTarget = false;
-            if (board.tilePrefab != null)
-            {
-                var tile = UnityEngine.Object.Instantiate(board.tilePrefab, sq.transform);
-                var trt = (RectTransform)tile.transform;
-                trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = trt.offsetMax = Vector2.zero;
-                tile.Show(TileType.CornerES, tileColor);
-                foreach (var g in tile.GetComponentsInChildren<UnityEngine.UI.Graphic>(true)) g.raycastTarget = false;
-            }
-            var badge = new GameObject("Badge", typeof(RectTransform), typeof(UnityEngine.UI.Image)).GetComponent<UnityEngine.UI.Image>();
-            badge.transform.SetParent(sq.transform, false);
-            float b = cell * board.hintBadgeSize;
-            badge.rectTransform.sizeDelta = Vector2.one * b;
-            badge.rectTransform.anchoredPosition = new Vector2(-(cell - 4f) / 2f + b / 2f + 4f, (cell - 4f) / 2f - b / 2f - 4f);
-            badge.color = badgeColor; badge.raycastTarget = false;
-            UIBuilder.BadgeLabel(badge.rectTransform, "1", b * 0.7f);
-        }
-        var ghost = Color.Lerp(board.CellBase, UIPalette.Current.HintPath, board.hintGhostStrength);
-        Square(-cell * 0.75f, ghost, UIPalette.Current.hint);
-        Square(cell * 0.75f, board.TileColor, UIPalette.Current.hintAccent);
-    }
 }

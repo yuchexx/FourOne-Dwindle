@@ -1,137 +1,141 @@
 using System.Collections.Generic;
-using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// the hints on the board, in the palette's Hint color: stage 2's numbers by the rings and frames on the squares where
-// groups arrive, stage 3's numbered ghost tiles. numbers sit in small squares; everything slowly pulses, so hints read
-// apart from play. part of BoardView
+// the answer hint on the board: a still outline on its tile or arrow, and the rewind's loading ring. part of BoardView
 public partial class BoardView
 {
     [Header("Hints")]
-     [System.NonSerialized] public float hintBadgeSize = 0.3f;         // a number's square, as a share of a square
-     [System.NonSerialized] public float hintFrameWidth = 7f;                    // the frame on a square where a group arrives
-     [System.NonSerialized] public float hintGhostStrength = 0.6f;         // a ghost's color, from the square's (0) to Hint (1)
-    [Tooltip("The hints slowly fade in and out (the stage 1 line too)")]
-     [System.NonSerialized] public bool hintPulse = true;
+     [System.NonSerialized] public float hintFrameWidth = 7f; // the frame on the tile the answer placed
      [System.NonSerialized] public float hintPulseSeconds = 1.5f;
-     [System.NonSerialized] public float hintPulseDepth = 0.35f;           // how far it fades
-    [Tooltip("Optional: says what a stage 2 mark means while the mouse is over it")]
-    public HintTooltip hintTooltip;
-
-    // stage 2's marks (a ring's number, a frame) and what each one's tooltip says
-    readonly List<(RectTransform area, List<(string text, Color color)> tip)> hintAreas = new();
+     [System.NonSerialized] public float hintPulseDepth = 0.35f; // how far things that pulse with the hints fade
 
     RectTransform hintsRoot;
-    enum Pulse { Ghost, Frame, Fade, Junction }
-    readonly List<(Graphic g, Pulse kind)> pulsing = new List<(Graphic, Pulse)>();
-    Graphic hintedArrow; // the plan's arrow while the game asks for a way (stage 3): it pulses in the Hint color
+    Graphic hintedArrow; // the answer's arrow while the game asks for a way (arrowFrame outlines it)
+    readonly List<Image> arrowFrame = new List<Image>();
+    readonly List<Image> tileFrame = new List<Image>(); // the frame on the answer's last tile
 
     static Color HintColor => UIPalette.Current.hint;
-    static Color HintPathColor => UIPalette.Current.HintPath; // the ghost tiles' roads
 
-    // 1 at full, down to 1 - depth: for anything else that pulses with the hints (HintButton's lines)
-    public float HintPulseLevel =>
-        hintPulse ? 1f - hintPulseDepth * (0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / hintPulseSeconds)) : 1f;
+    // the outlines' color: the theme's contrast color (as the HUD's titles and icon buttons)
+    public Color ArrowOutlineColor => UIPalette.Current.contrastColor;
 
-    // replaces whatever hints were drawn
-    public void ShowHints(List<(string objectName, int number)> badges, List<(Vector2Int square, int number)> junctions,
-                          List<(Vector2Int square, TileType tile, int number, StepState state)> ghosts, ICollection<string> delivered = null)
+    // 1 at full, down to 1 - depth: for anything that pulses with the hints (the guide's word badges)
+    public float HintPulseLevel => 1f - hintPulseDepth * (0.5f - 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / hintPulseSeconds));
+
+    // replaces whatever hints were drawn. outline: the square of the tile the answer just placed (null: none)
+    public void ShowHints(Vector2Int? outline)
     {
         MakeHintsRoot();
-        pulsing.Clear();
-        hintAreas.Clear();
-        if (hintTooltip != null) hintTooltip.Hide();
-        foreach (var g in squareGhosts) if (g != null) Destroy(g);
-        borderPieces.Clear(); // the old frames go with the hints root
-        guideJunctions.Clear(); guideRings.Clear(); guideGhosts.Clear(); guideBadges.Clear(); guideGhostTiles.Clear();
-        squareGhosts.Clear();
-        if (level == null) return;
-        float half = (CellSize - CellGap) / 2f, r = CellSize * hintBadgeSize / 2f;
-        var upperLeft = new Vector2(-half + r + hintFrameWidth, half - r - hintFrameWidth);
-
-        foreach (var (name, number) in badges)
-        {
-            var spec = level.objects.FirstOrDefault(o => o.name == name);
-            if (spec == null) continue;
-            var ringArea = RingArea(OutsidePos(spec.dest));
-            hintAreas.Add((ringArea, RingTip(badges, number))); // no number on the ring (the order is under the dock); its tip stays
-            guideRings.Add(ringArea);
-        }
-
-        foreach (var (p, number) in junctions)
-        {
-            // a meeting already delivered: no ghost, its frame faded (done)
-            bool done = delivered != null && badges.Where(b => b.number == number).All(b => delivered.Contains(b.objectName));
-            var box = Frame(p, JunctionColors(badges, number), done ? junctionDoneStrength : 1f);
-            if (!done) JunctionCycle(p);
-            if (!done) guideJunctions.Add((box, number));
-            var tip = new List<(string text, Color color)> { ("Junction:", default) };
-            tip.AddRange(Who(badges, number));
-            tip.Add(("meet here", default));
-            hintAreas.Add((box, tip));
-        }
-
-        // a step done right: just its number, in the accent color, still. the right tile at the wrong moment: its
-        // number, pulsing. otherwise (empty, another tile): a ghost of its tile under the tiles, and its number.
-        foreach (var (p, tile, number, state) in ghosts)
-        {
-            if (state == StepState.ToDo) GhostInSquare(p, tile);
-            var badge = state == StepState.Done ? Badge(CellPos(p) + upperLeft, number, UIPalette.Current.hintAccent, pulse: false) : Badge(CellPos(p) + upperLeft, number);
-            if (state == StepState.ToDo && Cells[p.x, p.y]?.view != null) guideGhosts.Add(((RectTransform)Cells[p.x, p.y].view.transform, badge, number, p)); if (state == StepState.ToDo) guideGhostTiles.Add((number, tile));
-            guideBadges[p] = badge;
-        }
+        tileFrame.Clear(); // the old frame went with the hints root
+        guideOutline = null;
+        if (level == null || !(outline is Vector2Int q)) return;
+        var box = (RectTransform)new GameObject("Outline", typeof(RectTransform)).transform;
+        box.SetParent(hintsRoot, false);
+        box.anchorMin = box.anchorMax = box.pivot = new Vector2(0.5f, 0.5f);
+        box.anchoredPosition = CellPos(q);
+        box.sizeDelta = Vector2.one * (CellSize - CellGap);
+        SquareFrame(box, CellSize - CellGap, hintFrameWidth, tileFrame);
+        guideOutline = box;
     }
 
-    // for the hint guide: where stage 1's junctions (still to deliver) and rings are, and stage 2's ghosts still to place
-    readonly List<(RectTransform frame, int number)> guideJunctions = new();
-    readonly List<RectTransform> guideRings = new();
-    readonly List<(RectTransform square, RectTransform badge, int number, Vector2Int cell)> guideGhosts = new();
-    readonly Dictionary<Vector2Int, RectTransform> guideBadges = new(); // every answer step's number, by its square
-    public Vector2Int? GuideGhostCell => guideGhosts.Count > 0 ? guideGhosts.OrderBy(g => g.number).First().cell : (Vector2Int?)null;
-    public TileType? GuideGhostTile => guideGhostTiles.Count > 0 ? guideGhostTiles.OrderBy(g => g.number).First().tile : (TileType?)null;
-    readonly List<(int number, TileType tile)> guideGhostTiles = new();
-    public RectTransform GuideBadgeAt(Vector2Int cell) => guideBadges.TryGetValue(cell, out var b) && b != null ? b : null;
-    public RectTransform GuideJunction => guideJunctions.Count > 0 ? guideJunctions.OrderBy(j => j.number).First().frame : null;
-    public int GuideJunctionNumber => guideJunctions.Count > 0 ? guideJunctions.OrderBy(j => j.number).First().number : -1;
-    public RectTransform GuideRing => guideRings.Count > 0 ? guideRings[0] : null;
-    public RectTransform GuideGhost => guideGhosts.Count > 0 ? guideGhosts.OrderBy(g => g.number).First().square : null;
+    // for the hint guide: the answer's outlined tile and arrow
+    RectTransform guideOutline;
+    public RectTransform HintOutlineRect => guideOutline;
     public RectTransform HintedArrowRect => hintedArrow != null ? hintedArrow.rectTransform : null;
-    public Dir? HintedWay { get { if (hintedArrow == null) return null; foreach (var kv in arrowGraphics) if (kv.Value == hintedArrow) return kv.Key; return null; } } // the way the pulsing arrow points
+    public Dir? HintedWay { get { if (hintedArrow == null) return null; foreach (var kv in arrowGraphics) if (kv.Value == hintedArrow) return kv.Key; return null; } } // the way the outlined arrow points
 
-    // stage 3's ghost tiles sit in their squares, under any tile placed there and the hover preview
-    readonly List<GameObject> squareGhosts = new List<GameObject>();
-
-    void GhostInSquare(Vector2Int p, TileType tile)
+    // the answer's arrow: a square frame around it (null: none). it goes with the arrows
+    public void SetHintedArrow(Dir? way)
     {
-        var cell = Cells[p.x, p.y];
-        if (cell?.view == null) return;
-        var t = Instantiate(tilePrefab, cell.view.transform);
-        t.transform.SetAsFirstSibling(); // right above the square's own color
-        var rt = (RectTransform)t.transform;
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        t.Show(tile, GhostColor(1f)); // solid, so crossing roads don't show darker overlaps
-        foreach (var img in t.GetComponentsInChildren<Image>(true)) { img.raycastTarget = false; pulsing.Add((img, Pulse.Ghost)); }
-        squareGhosts.Add(t.gameObject);
+        foreach (var bar in arrowFrame) if (bar != null) Destroy(bar.gameObject);
+        arrowFrame.Clear();
+        hintedArrow = way is Dir d && arrowGraphics.TryGetValue(d, out var g) ? g : null;
+        if (hintedArrow == null) return;
+        var r = hintedArrow.rectTransform;
+        float s = Mathf.Max(r.rect.width, r.rect.height) * 1.6f;
+        SquareFrame(r, s, Mathf.Max(3f, s * 0.12f), arrowFrame);
     }
 
-    Color GhostColor(float k) => Color.Lerp(CellBase, HintPathColor, hintGhostStrength * k);
+    // four bars making a square frame of side s, w thick, centred in parent; kept in bars (Update colors them)
+    void SquareFrame(RectTransform parent, float s, float w, List<Image> bars)
+    {
+        foreach (var (pos, size) in new[] {
+            (new Vector2(0f, (s - w) / 2f), new Vector2(s, w)), (new Vector2(0f, -(s - w) / 2f), new Vector2(s, w)),
+            (new Vector2(-(s - w) / 2f, 0f), new Vector2(w, s - 2f * w)), (new Vector2((s - w) / 2f, 0f), new Vector2(w, s - 2f * w)) })
+        {
+            var bar = UIBuilder.NewImage("HintFrame", parent, ArrowOutlineColor);
+            bar.raycastTarget = false;
+            var brt = bar.rectTransform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f);
+            brt.anchoredPosition = pos; brt.sizeDelta = size;
+            bars.Add(bar);
+        }
+    }
 
+    // while a hint rewinds: a loading ring turning on the square where it will act
+    Image rewindSpinner;
+    public void ShowRewindSpinner(Vector2Int p)
+    {
+        HideRewindSpinner();
+        if (objectsRoot == null || Cells == null || Cells[p.x, p.y] == null) return;
+        rewindSpinner = UIBuilder.NewImage("RewindSpinner", objectsRoot, UIPalette.Current.contrastColor);
+        rewindSpinner.raycastTarget = false;
+        rewindSpinner.sprite = NotchRing(spinnerThickness);
+        var rt = rewindSpinner.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = Vector2.one * CellSize * spinnerSize;
+        rt.anchoredPosition = CellPos(p);
+        rt.SetAsLastSibling(); // over the objects
+    }
+    public void HideRewindSpinner() { if (rewindSpinner != null) Destroy(rewindSpinner.gameObject); rewindSpinner = null; }
+
+    [Tooltip("The rewind's loading ring: its size against a square, its ring's thickness against its size, and turns per second")]
+    [Range(0.2f, 1f)] public float spinnerSize = 0.5f;
+    [Range(0.04f, 0.3f)] public float spinnerThickness = 0.14f;
+    [Min(0f)] public float spinnerTurns = 0.9f;
+
+    // a loading ring with a gap at the top and round ends (as the circle-notch icon), white, drawn once per thickness
+    static Sprite notchSprite; static float notchThickness = -1f;
+    static Sprite NotchRing(float thickness)
+    {
+        if (notchSprite != null && Mathf.Approximately(notchThickness, thickness)) return notchSprite;
+        const int N = 128;
+        float c = (N - 1) / 2f, half = N * thickness / 2f, r = N / 2f - half - 1f; // the ring's middle line, inside the texture
+        const float gapFrom = 66f, gapTo = 114f; // the gap at the top, in degrees from the right, as the icon's
+        Vector2 End(float deg) => new Vector2(c + r * Mathf.Cos(deg * Mathf.Deg2Rad), c + r * Mathf.Sin(deg * Mathf.Deg2Rad));
+        Vector2 e1 = End(gapFrom), e2 = End(gapTo);
+        var px = new Color32[N * N];
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                var q = new Vector2(x, y);
+                float deg = Mathf.Repeat(Mathf.Atan2(y - c, x - c) * Mathf.Rad2Deg, 360f);
+                float d = deg > gapFrom && deg < gapTo
+                    ? Mathf.Min(Vector2.Distance(q, e1), Vector2.Distance(q, e2)) - half // in the gap: only the round ends reach here
+                    : Mathf.Abs(Vector2.Distance(q, new Vector2(c, c)) - r) - half;    // along the ring
+                px[y * N + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(0.5f - d) * 255f)); // a soft edge, one pixel wide
+            }
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        tex.SetPixels32(px); tex.Apply();
+        notchThickness = thickness;
+        return notchSprite = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+    }
+
+    // the outlines in the theme's colors now (still, no pulsing)
     void Update()
     {
-        UpdateHintTooltip();
-        float k = HintPulseLevel;
-        if (hintedArrow != null) hintedArrow.color = Color.Lerp(arrowColor, UIPalette.Current.HintArrow, 0.5f + 0.5f * Mathf.Cos(Time.unscaledTime * 2f * Mathf.PI / hintPulseSeconds)); // the hint color when the hint tiles are full, its own color when they fade
-        TurnJunctions();
-        UpdateBorders(k);
-        foreach (var (g, kind) in pulsing)
+        if (rewindSpinner != null) // turning, in the theme's contrast color
         {
-            if (g == null) continue;
-            if (kind == Pulse.Ghost) g.color = GhostColor(k);
-            else if (kind == Pulse.Frame) g.color = Color.Lerp(CellBase, HintColor, k);
-            else if (kind == Pulse.Junction) g.color = Color.Lerp(CellBase, HintPathColor, junctionGhostStrength * k); // the cycling junction ghost
-            else { var c = g.color; c.a = k; g.color = c; }
+            rewindSpinner.rectTransform.Rotate(0f, 0f, -360f * spinnerTurns * Time.unscaledDeltaTime); // clockwise, as loading rings go
+            rewindSpinner.color = UIPalette.Current.contrastColor;
+        }
+        if (arrowFrame.Count > 0 || tileFrame.Count > 0)
+        {
+            var oc = ArrowOutlineColor;
+            foreach (var bar in arrowFrame) if (bar != null) bar.color = oc;
+            foreach (var bar in tileFrame) if (bar != null) bar.color = oc;
         }
     }
 
@@ -154,217 +158,4 @@ public partial class BoardView
         group.blocksRaycasts = false;
         group.interactable = false;
     }
-
-    // an empty box the size of a square, on it
-    RectTransform Square(string name, Vector2Int p)
-    {
-        var rt = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-        rt.SetParent(hintsRoot, false);
-        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = CellPos(p);
-        rt.sizeDelta = Vector2.one * (CellSize - CellGap);
-        return rt;
-    }
-
-    // the hover area of a ring (its tip), nothing drawn
-    RectTransform RingArea(Vector2 pos)
-    {
-        var rt = (RectTransform)new GameObject("RingArea", typeof(RectTransform)).transform;
-        rt.SetParent(hintsRoot, false);
-        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = pos;
-        rt.sizeDelta = Vector2.one * CellSize * ringSize;
-        return rt;
-    }
-
-    // the objects in a delivery as icons, "+" between them: [Red] + [Blue]
-    List<(string text, Color color)> Who(List<(string objectName, int number)> badges, int number)
-    {
-        var res = new List<(string, Color)>();
-        foreach (var (name, n) in badges)
-        {
-            var spec = n == number ? level.objects.FirstOrDefault(o => o.name == name) : null;
-            if (spec == null) continue;
-            if (res.Count > 0) res.Add(("+", default));
-            res.Add((null, spec.color));
-        }
-        return res;
-    }
-
-    // "Deliver [Red] + [Blue] together first", "Deliver [Green], after [Red] + [Blue]"
-    List<(string text, Color color)> RingTip(List<(string objectName, int number)> badges, int number)
-    {
-        bool together = badges.Count(b => b.number == number) >= 2;
-        var tip = new List<(string, Color)> { ("Deliver", default) };
-        tip.AddRange(Who(badges, number));
-        if (number == 1) tip.Add((together ? "together first" : "first", default));
-        else
-        {
-            tip.Add((together ? "together, after" : "after", default));
-            tip.AddRange(Who(badges, number - 1));
-        }
-        return tip;
-    }
-
-    // the tooltip of the stage 2 mark under the mouse, if any (Settings: Hint tips)
-    void UpdateHintTooltip()
-    {
-        if (hintTooltip == null) return;
-        var pointer = UnityEngine.InputSystem.Pointer.current;
-        if (pointer == null || hintAreas.Count == 0 || !Session.showHintTips) { hintTooltip.Hide(); return; }
-        Vector2 at = pointer.position.ReadValue();
-        var canvas = cellsRoot.GetComponentInParent<Canvas>().rootCanvas;
-        var cam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-        if (!OnGameScreen(at, canvas.transform)) { hintTooltip.Hide(); return; }
-        foreach (var (area, tip) in hintAreas)
-            if (area != null && RectTransformUtility.RectangleContainsScreenPoint(area, at, cam))
-            {
-                hintTooltip.Show(tip, objectPrefab, at);
-                return;
-            }
-        hintTooltip.Hide();
-    }
-
-    // nothing over the board at this point: the top thing under the mouse is in the board's own screen, not a window
-    // above it (the answer's check, a menu, Settings)
-    bool OnGameScreen(Vector2 at, Transform canvas)
-    {
-        var events = UnityEngine.EventSystems.EventSystem.current;
-        if (events == null) return true;
-        var screen = cellsRoot.transform;
-        while (screen.parent != null && screen.parent != canvas) screen = screen.parent;
-        var hits = new List<UnityEngine.EventSystems.RaycastResult>();
-        events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events) { position = at }, hits);
-        var guide = TutorialOverlay.HoverHints; // a guide step that lets tips through: look past its dim and blocker
-        if (guide != null)
-            hits.RemoveAll(h => h.gameObject.transform.IsChildOf(guide.transform) && !guide.IsBubble(h.gameObject.transform));
-        return hits.Count == 0 || hits[0].gameObject.transform.IsChildOf(screen);
-    }
-
-    // a small square (Hint-colored unless color says otherwise) with a white number, centered at pos
-    RectTransform Badge(Vector2 pos, int number, Color? color = null, bool pulse = true, float size = -1f)
-    {
-        float share = size > 0f ? size : hintBadgeSize;
-        var back = UIBuilder.NewImage("Badge", hintsRoot, color ?? HintColor);
-        var rt = back.rectTransform;
-        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = Vector2.one * CellSize * share;
-        rt.anchoredPosition = pos;
-        Number(rt, number, CellSize * share * 0.7f);
-        if (pulse)
-        {
-            pulsing.Add((back, Pulse.Fade));
-            // keep the hint number opaque while its purple badge pulses
-        }
-        return rt;
-    }
-
-    // a white bold number filling box
-    static TextMeshProUGUI Number(RectTransform box, int number, float size) => UIBuilder.BadgeLabel(box, number.ToString(), size);
-
-    // the colors of the objects delivered at a junction's number, in level order (none found: the Hint color)
-    List<Color> JunctionColors(List<(string objectName, int number)> badges, int number)
-    {
-        var res = new List<Color>();
-        foreach (var o in level.objects) if (badges.Any(b => b.objectName == o.name && b.number == number)) res.Add(o.color);
-        if (res.Count == 0) res.Add(HintColor);
-        return res;
-    }
-
-    // a frame just inside a square's edge in the colors of the objects meeting there: many short pieces around the
-    // square, each colored by its place along the edge (from the top middle, clockwise). still: one part per color
-    // (two: right half, left half; four: a quarter each, meeting at the side middles). UpdateBorders colors them
-    [Header("Junction frames")]
-    [Tooltip("How strong the frame's colors are: from the square's color (0) to the objects' own (1). The ghost uses Hint Ghost Strength the same way")]
-     [System.NonSerialized] public float junctionBorderStrength = 0.6f;
-    [Tooltip("A junction whose objects are already delivered: its frame this much as strong (0 = gone, 1 = as before)")]
-     [System.NonSerialized] public float junctionDoneStrength = 0.35f;
-    readonly List<(Graphic g, float t, List<Color> colors, float strength)> borderPieces = new();
-
-    RectTransform Frame(Vector2Int p, List<Color> colors, float strength = 1f)
-    {
-        var box = Square("Frame", p);
-        float s = CellSize - CellGap, w = hintFrameWidth, total = 4f * s;
-        int n = colors.Count;
-        // the sides in walking order from the top middle, each with its stretch of the walk (a, b). the top and bottom bars
-        // run the full width (corners included); the side bars fit between them, so no two pieces overlap (the hints
-        // layer fades each piece on its own, and an overlap would show darker)
-        var sides = new (Vector2 from, Vector2 dir, float a, float b, float trim)[]
-        {
-            (new Vector2(0f, s / 2 - w / 2), Vector2.right, 0f, s / 2, 0f),
-            (new Vector2(s / 2 - w / 2, s / 2), Vector2.down, s / 2, 1.5f * s, w),
-            (new Vector2(s / 2, -s / 2 + w / 2), Vector2.left, 1.5f * s, 2.5f * s, 0f),
-            (new Vector2(-s / 2 + w / 2, -s / 2), Vector2.up, 2.5f * s, 3.5f * s, w),
-            (new Vector2(-s / 2, s / 2 - w / 2), Vector2.right, 3.5f * s, 4f * s, 0f),
-        };
-        foreach (var (from, dir, a, b, trim) in sides)
-        {
-            // cut where the color changes (each color has an equal share of the walk)
-            var cuts = new List<float> { a, b };
-            for (int c = 1; c < n; c++) { float at = c * total / n; if (at > a && at < b) cuts.Add(at); }
-            cuts.Sort();
-            for (int i = 0; i + 1 < cuts.Count; i++)
-            {
-                float lo = cuts[i] - a, hi = cuts[i + 1] - a, len = b - a;
-                if (trim > 0f) { lo = Mathf.Max(lo, trim); hi = Mathf.Min(hi, len - trim); } // the side bars stop at the top and bottom bars
-                if (hi - lo <= 0.01f) continue;
-                var img = UIBuilder.NewImage("Bar", box, colors[0]);
-                var rt = img.rectTransform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = from + dir * ((lo + hi) / 2f);
-                rt.sizeDelta = dir.y == 0f ? new Vector2(hi - lo, w) : new Vector2(w, hi - lo);
-                img.raycastTarget = false;
-                borderPieces.Add((img, (a + (cuts[i] - a + cuts[i + 1] - a) / 2f) / total, colors, strength));
-            }
-        }
-        return box;
-    }
-
-    // each frame piece's color now: its object's part of the frame, softened toward the square's color and pulsing like
-    // the ghosts
-    void UpdateBorders(float k)
-    {
-        if (borderPieces.Count == 0) return;
-        for (int i = borderPieces.Count - 1; i >= 0; i--)
-        {
-            var (g, t, colors, strength) = borderPieces[i];
-            if (g == null) { borderPieces.RemoveAt(i); continue; }
-            int n = colors.Count, idx = Mathf.Min(n - 1, (int)Mathf.Floor(t * n));
-            g.color = Color.Lerp(CellBase, colors[idx], junctionBorderStrength * strength * (strength < 1f ? 1f : k)); // a done junction's frame stays still
-        }
-    }
-
-    // a faint ghost on an empty junction square, cycling through every junction tile (+, the four T turns, the bridge),
-    // all junctions together: "a junction goes here", without saying which (Update turns them)
-    static readonly TileType[] JunctionTiles = { TileType.Cross, TileType.TeeNES, TileType.TeeESW, TileType.TeeSWN, TileType.TeeWNE, TileType.Bridge };
-     [System.NonSerialized] public float junctionCycleSeconds = 1.5f;
-     [System.NonSerialized] public float junctionGhostStrength = 0.3f; // its color, from the square's (0) to Hint (1)
-    readonly List<TileView> cycling = new List<TileView>();
-    int cycleShown = -1;
-
-    void JunctionCycle(Vector2Int p)
-    {
-        var cell = Cells[p.x, p.y];
-        if (cell?.view == null || cell.tile != null) return; // a tile already there: nothing to show under it
-        var t = Instantiate(tilePrefab, cell.view.transform);
-        t.transform.SetAsFirstSibling();
-        var rt = (RectTransform)t.transform;
-        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
-        foreach (var img in t.GetComponentsInChildren<Image>(true)) { img.raycastTarget = false; pulsing.Add((img, Pulse.Ghost)); } // the same look and pulse as stage 2's ghosts
-        cycling.Add(t);
-        squareGhosts.Add(t.gameObject); // goes with the other hints
-        cycleShown = -1;
-    }
-
-    void TurnJunctions()
-    {
-        cycling.RemoveAll(t => t == null);
-        if (cycling.Count == 0) return;
-        int i = (int)(Time.unscaledTime / junctionCycleSeconds) % JunctionTiles.Length;
-        if (i == cycleShown) return;
-        cycleShown = i;
-        var color = GhostColor(1f); // as stage 2's ghosts (the pulse takes over each frame)
-        foreach (var t in cycling) t.Show(JunctionTiles[i], color);
-    }
-
 }

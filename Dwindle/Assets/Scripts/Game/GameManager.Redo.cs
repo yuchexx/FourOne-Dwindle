@@ -10,6 +10,7 @@ public partial class GameManager
         public Snapshot placement;
         public ChoicePoint choice;
         public ChoicePoint[] answers;
+        public bool hint; // an answer hint undone as one step: Redo plays it again (after replaying placement, if any)
     }
 
     readonly Stack<RedoStep> redoSteps = new Stack<RedoStep>();
@@ -23,6 +24,7 @@ public partial class GameManager
         {
             if (levelOver || redoSteps.Count == 0 || redoingChoice || board.UndoPlaying || board.Dragging) return false;
             var step = redoSteps.Peek();
+            if (step.hint && step.placement == null) return !busy && !board.UndoPlaying && !board.Dragging; // the hint alone
             if (step.choice != null)
                 return asking != null && asking.Value.o == objects[step.choice.obj]
                     && asking.Value.door == step.choice.door && asking.Value.ways.Contains(step.choice.direction);
@@ -79,8 +81,9 @@ public partial class GameManager
     // The scene's Redo button calls this. Each press reapplies one Undo, including a step back to an arrow question.
     public void Redo()
     {
-        if (!CanRedo) return;
+        if (!CanRedo || hintWorking) return;
         var step = redoSteps.Peek();
+        if (step.hint && step.placement == null) { redoSteps.Pop(); UseHint(); return; } // the hint undone as one step, played again (free: its step was shown)
         if (step.choice != null)
         {
             if (!board.TryChooseDirection(step.choice.direction)) return;
@@ -122,12 +125,22 @@ public partial class GameManager
         if (replayed)
         {
             if (redoSteps.Count > 0 && redoSteps.Peek() == step) redoSteps.Pop();
+            if (snapshot.hinted) { history.Peek().hinted = true; hintSnap = history.Peek(); hintSquare = at; } // a hint's tile: outlined again
             // for analytics: what it put back (the placement itself was reported as usual)
             Report(new GameAction { kind = GameActionKind.Redo, undid = action.kind, tile = action.tile, board = action.board, square = action.square });
         }
         else redoAnswers.Clear();
         selected = keepSelected != null && inventory.TryGetValue(keepSelected.Value, out var left) && left > 0 ? keepSelected : null; // kept unless none are left
         RefreshAll();
+        if (replayed && step.hint) UseHint(); // the move a hint was pressed in, replayed: the hint again (it waits for the arrows)
+    }
+
+    // an answer hint undone as one step: Redo plays it again (mid-move: replaying that move first)
+    void RememberRedoHint(Snapshot placement, ChoicePoint[] answers)
+    {
+        redoSteps.Push(new RedoStep { hint = true, placement = placement, answers = answers ?? new ChoicePoint[0] });
+        redoAnswers.Clear();
+        redoingChoice = false;
     }
 
     // a redone placement answers this question itself (AskDirectionWithRedo): no arrows show, so no arrow sound or tints
@@ -155,11 +168,11 @@ public partial class GameManager
         }
 
         if (!arrowKeysShown && Session.showTutorials && level.tutorial == "PlusCombo" && tutorial != null && tutorial.GuideGoing) StartCoroutine(ArrowKeysSoon(ways, o.spec.name)); // for the tutorial: Level 3's first arrows, how to pick (GameManager.Tutorial); the asking object's name, so its text centres on it
-        if (door == null) yield return board.AskDirection(o, ways, HintArrow(o));
+        if (door == null) yield return board.AskDirection(o, ways);
         else
         {
             var partner = level.Partner(door);
-            yield return board.AskDirectionAt(o, board.EdgePos(partner.cell, partner.side), ways, HintArrow(o, door));
+            yield return board.AskDirectionAt(o, board.EdgePos(partner.cell, partner.side), ways);
         }
         if (!redoingChoice) ClearRedo();
         redoingChoice = false;

@@ -72,7 +72,8 @@ public partial class GameManager
 
     void UndoBy(bool byStep)
     {
-        if (levelOver || !history.CanUndo || redoingChoice) return;
+        if (levelOver || !history.CanUndo || redoingChoice || (hintWorking && !hintUndo)) return; // not while an answer hint rewinds
+        if (!hintUndo && UndoHintPress(byStep)) return; // right after a hint that rewound: the whole press goes back
 
         // a question whose arrows are showing now: going back means the one before it
         var top = history.Peek();
@@ -93,6 +94,7 @@ public partial class GameManager
 
         var shownSupply = new Dictionary<TileType, int>(inventory); // the counts before the undo
         Restore(snapshot);
+        replanHint = true; // gone back (the player, or a hint's rewind): the answer picks its plan afresh from this board (as at its first press)
         // the supply bar keeps its old counts until the rewound tile has traveled back to it (or from it)
         hud.ShowSupplyDuringRewind(shownSupply, selected);
         board.PlayUndo(objects, hud.SlotIconRect, () => hud.RefreshInventory(inventory, selected));
@@ -124,6 +126,7 @@ public partial class GameManager
 
         var shownSupply = new Dictionary<TileType, int>(inventory);
         Restore(choice.state);
+        replanHint = true;
         board.ResumeRecording(placement.rewind, choice.rewindSteps); // what follows is recorded again, for undoing the placement
         // the asking object waits where it was asked: on its + or T, or at the door it came out of
         var o = objects[choice.obj];
@@ -154,7 +157,7 @@ public partial class GameManager
 
     void Restore(Snapshot s)
     {
-        inventory = s.inventory;
+        inventory = new Dictionary<TileType, int>(s.inventory); // copies: a saved board stays as saved (the hint puts old ones back)
         deliveryPoints = s.deliveryPoints;
         comboPoints = s.comboPoints;
         teleportPoints = s.teleportPoints;
@@ -175,7 +178,7 @@ public partial class GameManager
             o.viaDoor = state.viaDoor;
             o.teleports = state.teleports;
             o.doorsUsed = new List<DoorPass>(state.doorsUsed);
-            o.path = state.path;
+            o.path = new List<Vector2Int>(state.path);
             board.SyncObject(o);
         }
         board.LayoutWaitingObjects(objects);

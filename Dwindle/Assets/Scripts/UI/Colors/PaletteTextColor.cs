@@ -26,6 +26,9 @@ public class PaletteTextColor : MonoBehaviour
 
     void OnDisable() => UIPalette.Changed -= Apply;
 
+    // new words for the text (same <color=#Match> tags), recolored now
+    public void SetSource(string s) { if (text == null) text = GetComponent<TMP_Text>(); source = s; Apply(); }
+
     public void Apply()
     {
         if (text == null || string.IsNullOrEmpty(source) || string.IsNullOrEmpty(match)) return;

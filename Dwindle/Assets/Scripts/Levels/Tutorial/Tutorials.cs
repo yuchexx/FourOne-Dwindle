@@ -19,6 +19,8 @@ public class TutorialStep
     public float delay;          // seconds to wait before the step shows; nothing can be clicked meanwhile
     public float bubbleWidth;    // 0 = as wide as its text, up to the Bubble Width in TutorialController's Style; below 0 = no limit (one line)
     public string buttonText;    // the Next button's label; null = "Next"
+    public bool ownSkip;         // no Skip by the level title (the hint guide)
+    public float bubbleGap = 1f; // the box's gap, against the usual one
     public bool backable;        // a Back button left of Next (never on the first step): the step before shows again
     public Action onShow;        // runs as the step shows, to set the game up for what the step teaches
     public Action onDone;        // runs as the step ends, e.g. to undo what onShow changed

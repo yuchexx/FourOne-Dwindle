@@ -50,6 +50,9 @@ public partial class GameManager
         return true;
     }
 
+    // the level cards' star (a StarGraphic), for anything that draws a star the same way (the hint button, its check)
+    public UnityEngine.UI.Graphic StarModel => menu.levelSelect != null && menu.levelSelect.cardTemplate != null && menu.levelSelect.cardTemplate.stars.Length > 0 ? menu.levelSelect.cardTemplate.stars[0] : null;
+
     void ShowFinale()
     {
         if (PopupCanvas == null) return;
@@ -119,7 +122,7 @@ public partial class GameManager
     string EndNote(int stars, bool purple, bool isLast)
     {
         string note =
-            stars == 3 ? (purple ? "You found the best plan on your own!" : "Now try it without the answer?")
+            stars == 3 ? (purple ? (hints.Presses > 0 ? "You found the best plan with only a few hints!" : "You found the best plan on your own!") : "Now try it with fewer hints?")
             : stars == 2 ? Tip(level.bestPlanHint)
             : Tip(level.finishHint); // levels where delivering everyone needs the trick
         if (level.starsToPass > 1 && stars < level.starsToPass && !isLast) // Next stays locked past 1 star: say why

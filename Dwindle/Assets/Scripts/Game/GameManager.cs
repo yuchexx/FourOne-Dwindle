@@ -49,7 +49,6 @@ public partial class GameManager : MonoBehaviour
     public event System.Action<GameAction> ActionDone;
     void Report(GameAction action)
     {
-        if (action.kind is GameActionKind.Undo or GameActionKind.Hint or GameActionKind.Restart) QuietHintSounds(); // their redraws make no answer sound
         ActionDone?.Invoke(action);
     }
 
@@ -190,7 +189,7 @@ public partial class GameManager : MonoBehaviour
     void PlaceSelected(Vector2Int p)
     {
         if (levelOver) return;
-        if (busy) return;
+        if (busy || hintWorking) return;
         var cell = Cells[p.x, p.y];
         if (cell.obstacle || cell.tile != null || selected == null) return;
         board.FinishUndo(); // an undo rewind still going: everything to its place before anything moves
@@ -216,7 +215,7 @@ public partial class GameManager : MonoBehaviour
         !Session.compactSupply || (t == TileType.Cross && (!level.noPlus || inventory.GetValueOrDefault(t) > 0)) || level.inventory.GetValueOrDefault(t) > 0 || level.startTiles.Exists(s => s.tile == t)); // a starting tile's type too (it can go back to the dock)
 
     // tiles can be picked and placed: the level is on, nothing moving
-    bool CanAct() => !levelOver && !busy;
+    bool CanAct() => !levelOver && !busy && !hintWorking;
 
     // Settings: click a tile then a square, drag it, or either
     static bool ClickAllowed => Session.placement != Session.Placement.Drag;
@@ -367,7 +366,7 @@ public partial class GameManager : MonoBehaviour
     void OnCellRightClicked(Vector2Int p)
     {
         DropPickedUp();
-        if (levelOver || busy) return;
+        if (levelOver || busy || hintWorking) return;
         board.FinishUndo(); // an undo rewind still going: it finishes first
         menu.HideMenu(); // pressed from the paused menu: the end window replaces it
         var cell = Cells[p.x, p.y];
@@ -455,6 +454,7 @@ public partial class GameManager : MonoBehaviour
     {
         hud.SetRedoAvailable(CanRedo);
         if (hintQueued && (!busy || asking != null)) UseHint(); // a hint pressed during a move: once it stops, or the arrows show
+        if (asking != null && !hintWorking && board.HintedWay == null) ReshowArrowHint(); // a question the hint outlined, back (undo, redo): outlined again
         CancelPickUpOffBoard();
         ShakeIfNotUsable();
         if (stuck && !levelOver && !busy && !hud.StuckNoticeShowing && Time.time - stuckSince >= StuckWait) ShowStuckNotice();
