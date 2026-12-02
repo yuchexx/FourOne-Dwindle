@@ -963,6 +963,7 @@ public class TutorialOverlay : MonoBehaviour
     // words marked <link="rnum"> / <link="pnum"> are drawn as a board number badge (its see-through letters hold the
     // place): rnum placed right (the accent color, still), pnum the right tile at the wrong moment (the Hint color, pulsing)
     readonly List<(Image box, TMP_Text number)> wordNumbers = new();
+    const float WordNumberScale = 1.5f; // a word number badge's side against its line's height (the step's text spaces its lines for it)
     static BoardView pulseBoard; // the board, for the hints' pulse
     static float HintPulse()
     {
@@ -1023,7 +1024,7 @@ public class TutorialOverlay : MonoBehaviour
                     srt.localPosition = (smin + smax) / 2f + new Vector3((k - 1) * side, 0f, 0f); // left, middle, right
                 }
                 if (id == "pstar") continue;
-                if (id == "rnum" || id == "pnum") // a square number badge in the word's place, a little shorter than the line
+                if (id == "rnum" || id == "pnum") // a square number badge in the word's place, taller than the line (its text in the badge's middle; the text's line height leaves room)
                 {
                     while (wordNumbers.Count <= nums)
                     {
@@ -1041,7 +1042,7 @@ public class TutorialOverlay : MonoBehaviour
                     if (nrt.GetSiblingIndex() < text.transform.GetSiblingIndex()) nrt.SetAsLastSibling(); // over the (see-through) placeholder letters
                     Vector3 nmin = nrt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(min.x, min.y, 0f)));
                     Vector3 nmax = nrt.parent.InverseTransformPoint(text.transform.TransformPoint(new Vector3(max.x, max.y, 0f)));
-                    float side = Mathf.Min(Mathf.Abs(nmax.y - nmin.y) * 0.85f, Mathf.Abs(nmax.x - nmin.x));
+                    float side = Mathf.Abs(nmax.y - nmin.y) * WordNumberScale;
                     nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 0.5f);
                     nrt.sizeDelta = Vector2.one * side;
                     nrt.localPosition = (nmin + nmax) / 2f;

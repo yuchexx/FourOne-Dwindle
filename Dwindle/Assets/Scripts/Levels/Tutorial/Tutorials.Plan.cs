@@ -599,8 +599,9 @@ public static partial class Tutorials
                 // read: its number now, filled in the accent color (the frame shows the look)
                 steps.Add(new TutorialStep
                 {
-                    // each line led by a small number badge as the board draws it (TutorialOverlay: rnum still in the accent color, pnum pulsing)
-                    text = "Look at its number:\n<link=\"rnum\"><color=#00000000>MM</color></link> This color means it's placed right.\n<link=\"pnum\"><color=#00000000>MM</color></link> Pulsing means the right tile at the wrong moment.",
+                    // each line led by a number badge as the board draws it (TutorialOverlay: rnum still in the accent color, pnum pulsing),
+                    // taller than a line: the lines spaced out for it, its words in its middle; MMM holds its width
+                    text = "<line-height=160%>Look at its number:\n<link=\"rnum\"><color=#00000000>MMM</color></link> This color means it's placed right.\n<link=\"pnum\"><color=#00000000>MMM</color></link> Pulsing means the right tile at the wrong moment.",
                     targets = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null },
                     bubble = BubbleSide.Left, bubbleBy = new Func<RectTransform>[] { () => c != null ? board.GuideBadgeAt(c.Value) : null }, keepSide = true, // left of the framed number
                     bubbleWidth = -1f, // as wide as its longest line: no wrapping
