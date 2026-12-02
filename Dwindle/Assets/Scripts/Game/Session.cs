@@ -121,8 +121,12 @@ public static class Session
 
     // open when it's the first level, the one before it is passed, or Unlock all is on
     public static bool IsUnlocked(int level) => (unlockAll && DevTools) || level == 0 || Passed(level - 1);
-    // the editor only: Unlock all (levels and the ending)
+    // Unlock all (levels and the ending): the editor, or a build with Tools > Dwindle > Allow Unlock All In Builds checked
+#if DWINDLE_UNLOCK_ALL
+    public static bool DevTools => true;
+#else
     public static bool DevTools => Application.isEditor;
+#endif
     public static bool AllStarred { get { for (int i = 0; i < Levels.All.Count; i++) if (Get(i).stars < 1) return false; return true; } }
     // the ending screen can open: once every level has at least one star, or with Unlock all (editor)
     public static bool FinaleOpen => Levels.All.Count > 0 && (AllStarred || (unlockAll && DevTools));
