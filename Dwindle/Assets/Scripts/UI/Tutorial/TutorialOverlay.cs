@@ -40,10 +40,6 @@ public class TutorialOverlay : MonoBehaviour
     TMP_Text text, buttonLabel, backLabel;
 
     TutorialStep step;
-    // the overlay showing a step that lets hint tips through, if any; its bubble still counts as covering the board
-    public static TutorialOverlay HoverHints { get; private set; }
-    public bool IsBubble(Transform t) => t.IsChildOf(bubble.transform);
-    void OnDisable() { if (HoverHints == this) HoverHints = null; }
     void OnDestroy() => UIPalette.Changed -= Repaint;
     Vector2 bubbleSize;
     bool nextClicked, backClicked;
@@ -220,7 +216,6 @@ public class TutorialOverlay : MonoBehaviour
     {
         step = s;
         shownCanBack = canBack;
-        HoverHints = s != null && s.hoverHints ? this : (HoverHints == this ? null : HoverHints);
         nextClicked = backClicked = false;
         StopShake();
 

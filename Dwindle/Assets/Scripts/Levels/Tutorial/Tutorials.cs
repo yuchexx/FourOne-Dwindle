@@ -34,7 +34,6 @@ public class TutorialStep
     // the Next button's icon (Resources/UIIcons), e.g. "nextlvl" on a last step; null = the next arrow
     public string buttonIcon;
     public bool dim;      // darken everything outside the boxes (the screen tour)
-    public bool hoverHints; // hint tips still show when the mouse is over the board (clicks stay blocked)
     public bool keepSide; // a "do it" step that keeps its own bubble side instead of the top-left to-do spot
     public bool labelsAsBoxes; // labels drawn as small guide boxes to the left of their boxes (e.g. "Close Settings when done")
     public string labelSides; // one letter per label: L left of its box (middle height), R right of it (middle height; as a guide box: one line), A above (centred), B below (centred); missing = automatic
