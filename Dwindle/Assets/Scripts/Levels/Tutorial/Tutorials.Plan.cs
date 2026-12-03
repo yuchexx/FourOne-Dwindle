@@ -163,7 +163,7 @@ public static partial class Tutorials
         // do: take the blocking tile back
         new TutorialStep
         {
-            text = "This tile blocks Red.\nPut it back in your tiles:\nright-click it, or drag or click it back.",
+            text = "The X means Red is stuck.\nRight-click the tile, or\nclick or drag it back.",
             targets = new[] { Target.Cell(game, 0, 1, 0), Target.Supply(game) },
             bubble = BubbleSide.Right, bubbleBy = new[] { Target.Cell(game, 0, 1, 0) }, // right of the blocking tile, not the top-left to-do spot
             keepSide = true,
