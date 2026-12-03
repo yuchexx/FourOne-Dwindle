@@ -108,13 +108,13 @@ public static partial class Tutorials
         (new[] { Padded(Score(game), 14f, 4f) }, "Hover score\nto see details"),
         (HudAll(game, "MoreMenu"), "Rules\n& settings"),
         (new[] { Target.Hint(game) }, "Hints\nfor help"),
-        (new[] { Target.Supply(game) }, "Tiles provided"),
+        (new[] { Target.Supply(game) }, "Tile supply"),
         (new[] { Target.Undo(game), Redo(game), Hud(game, "Restart") }, "Controls\nfor placing"),
     };
 
-    static List<TutorialStep> FirstLevel(GameManager game) => new()
+    // Level 1, before the tiles pop-up: the screen, a box around each HUD group, a short line outside it
+    public static List<TutorialStep> ScreenTour(GameManager game) => new()
     {
-        // read: the screen: a box around each HUD group, a short line outside it
         new TutorialStep
         {
             text = "Check the game screen.",
@@ -125,8 +125,12 @@ public static partial class Tutorials
             align = new[] { (0, 'L', 2), (2, 'B', 4), (3, 'B', 4), (5, 'B', 4), (1, 'R', 5) }, // pause box left = Rules box left; bottom boxes level with the tiles box; score box right = controls box right
             onShow = () => game.hud.HoldMoreMenu(true), // the More menu open, so its box shows what's inside
             onDone = () => game.hud.HoldMoreMenu(false),
-            buttonText = "Start",
+            ownSkip = true, // one box: no Skip by the title
         },
+    };
+
+    static List<TutorialStep> FirstLevel(GameManager game) => new()
+    {
         // read: Red's start and its ring, each boxed with its own small guide box saying what it is
         new TutorialStep
         {
@@ -154,31 +158,40 @@ public static partial class Tutorials
         // read: locked
         new TutorialStep
         {
-            text = "Look at this tile: Red has gone over it.\nThat means it's locked, so you can't move it anymore.",
-            bubbleWidth = -1f, // as wide as its longer line: two lines, no wrapping
+            text = "Look at this tile:\nRed has gone over it.\n\nObjects travel right away\nwhen the road ahead is open.\nSince this tile has been traveled,\nyou can't move it anymore.",
+            bubbleWidth = -1f, // as wide as its longest line: no wrapping
             targets = new[] { Target.Cell(game, 0, 0, 0) },
+            bubble = BubbleSide.Left, bubbleBy = new[] { Target.Cell(game, 0, 0, 0) }, keepSide = true, // left of the tile
             delay = 1.2f, // Red moves first
             onDone = () => game.TutorialPlace(0, 1, 0, TileType.CornerES), // a tile with no opening toward Red
+        },
+        // read: the X on Red (stuck)
+        new TutorialStep
+        {
+            text = "See the X on Red?\nIt means Red is stuck:\nit can't go any further.",
+            targets = new[] { Target.Object(game, "Red") },
+            bubble = BubbleSide.Above, bubbleBy = new[] { Target.Object(game, "Red") },
+            keepSide = true,
+            delay = 0.5f, // Red stops first
         },
         // do: take the blocking tile back
         new TutorialStep
         {
-            text = "The X means Red is stuck.\nRight-click the tile, or\nclick or drag it back.",
+            text = "Because this tile blocks Red.\n\nPut it back in your supply:\nright-click it, or drag or click it back.",
+            bubbleWidth = -1f, // as wide as its longest line: breaks only at its line breaks
             targets = new[] { Target.Cell(game, 0, 1, 0), Target.Supply(game) },
             bubble = BubbleSide.Right, bubbleBy = new[] { Target.Cell(game, 0, 1, 0) }, // right of the blocking tile, not the top-left to-do spot
             keepSide = true,
-            delay = 0.5f,
-            until = () => game.TilesLeft(TileType.CornerES) > 0, // back in your tiles (a move elsewhere doesn't count)
-            wrong = a => a.kind == GameActionKind.PlaceTile ? "Put it back in your tiles." : null,
+            until = () => game.TilesLeft(TileType.CornerES) > 0, // back in the supply (a move elsewhere doesn't count)
+            wrong = a => a.kind == GameActionKind.PlaceTile ? "Put it back in your supply." : null,
         },
-        // read: the locked tile can't be taken back
+        // read: the road is clear, so the X on Red is gone
         new TutorialStep
         {
-            text = "But a tile Red has gone over\ncan't be taken back, like this one.",
-            targets = new[] { Target.Cell(game, 0, 0, 0) },
-            bubble = BubbleSide.Left, // left of the tile, level with it
-            bubbleBy = new[] { Target.Cell(game, 0, 0, 0) }, // the tile alone, not the slot too
-            labels = new[] { (new[] { Target.Slot(game, TileType.CornerES) }, "Back in your tiles!") },
+            text = "With the road ahead open,\nthe X on Red is gone.",
+            targets = new[] { Target.Object(game, "Red") },
+            bubble = BubbleSide.Left, bubbleBy = new[] { Target.Object(game, "Red") }, keepSide = true, // left of Red, not the slot too
+            labels = new[] { (new[] { Target.Slot(game, TileType.CornerES) }, "Back in your supply!") },
             labelsAsBoxes = true, // its own guide box
             labelSides = "A",     // above the returned tile's slot
         },
@@ -419,7 +432,7 @@ public static partial class Tutorials
             });
         // one step, two boxes: the earned + in the dock (its own box above it, no buttons) and its +75 line (the
         // main box beside the score history, with Back and Next)
-        const string plusText = "Look at your tiles left:\nthere's an extra +.\nThe combo earned it.";
+        const string plusText = "Look at your supply:\nthere's an extra +.\nThe combo earned it.";
         if (unused >= 0)
             steps.Add(new TutorialStep
             {

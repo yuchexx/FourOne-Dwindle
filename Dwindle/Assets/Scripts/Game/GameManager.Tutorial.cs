@@ -350,7 +350,12 @@ public partial class GameManager
                 if ((forced || Session.showTutorials) && tutorial != null) tutorial.TryStart(index, this); // the setting as it is now (it may have changed while the pop-up was up)
                 if (string.IsNullOrEmpty(l.tutorial) && string.IsNullOrEmpty(l.think)) EarnTutorialButton(); // only a pop-up: the button can bring it back
             });
-            if (l.popup == "tiles") LevelPopup.Show(PopupCanvas, "welcome", PopupFont, board, () => { if (levelIndex == index) LevelsPopup(); }); // the welcome first, before the very first pop-up
+            if (l.popup == "tiles") LevelPopup.Show(PopupCanvas, "welcome", PopupFont, board, () => // the welcome first, then the screen tour, before the very first pop-up
+            {
+                if (levelIndex != index) return;
+                if (tutorial != null) tutorial.Play(Tutorials.ScreenTour(this), this, () => { if (levelIndex == index) LevelsPopup(); });
+                else LevelsPopup();
+            });
             else LevelsPopup();
             return;
         }

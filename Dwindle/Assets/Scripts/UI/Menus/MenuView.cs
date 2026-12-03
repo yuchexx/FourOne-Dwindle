@@ -44,6 +44,7 @@ public class MenuView : MonoBehaviour
 
     HomeWall homeWall;
     bool closing;
+    public bool HeadingHome => closing; // the wall is building back over a level or the ending (AudioManager starts the menu music)
 
     // the mosaic walls (the Level complete screen makes its own pile): the Levels page's strips along the
     // bottom and in the top right, the Leave screen's four corners, the Rules window down its right side
@@ -172,7 +173,7 @@ public class MenuView : MonoBehaviour
             if (Mathf.Abs(c.r - RulesYellow.r) < 0.03f && Mathf.Abs(c.g - RulesYellow.g) < 0.03f && Mathf.Abs(c.b - RulesYellow.b) < 0.03f) yellowColor.Add(t);
         }
         var p = UIPalette.Current; bool lightVersion = UIPalette.LightVersion; // the light color version: its own Rules colors
-        var tutorial = lightVersion ? p.LightTurn(p.rulesHighlightLight) : p.themeTint; // the theme color lightened, as before
+        var tutorial = lightVersion ? p.RulesHighlight : p.themeTint; // Light: the Rules highlight; Dark: the theme color lightened
         if (yellowColor.Contains(t)) t.color = lightVersion ? p.LightTurn(p.rulesHeadingsLight) : p.text; // the headings (whole yellow texts): white, as the other screen titles
         if (yellowSource[t] != null) t.text = System.Text.RegularExpressions.Regex.Replace(yellowSource[t], "#F5C454", "#" + ColorUtility.ToHtmlStringRGB(tutorial), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     }

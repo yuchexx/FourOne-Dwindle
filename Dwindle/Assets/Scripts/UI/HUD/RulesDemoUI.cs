@@ -14,7 +14,7 @@ public static class RulesDemoUI
     public static Color Gold => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesMarksLight) : UIPalette.Current.contrastColor; // the demos' yellow marks (press, selection, outline, lock): the theme's contrast
     public static Color ThemeText => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesStepLabelsLight) : UIPalette.Current.rulesAccent; // the Rules page's theme color, as the selected tabs (was a light green)
     // the Rules text that was yellow (#F5C454): the theme color lightened; Highlight swaps that yellow in a rich text for it
-    public static Color HighlightText => UIPalette.LightVersion ? UIPalette.Current.LightTurn(UIPalette.Current.rulesHighlightLight) : UIPalette.Current.themeTint;
+    public static Color HighlightText => UIPalette.LightVersion ? UIPalette.Current.RulesHighlight : UIPalette.Current.themeTint;
     public static Color TutorialLink => UIPalette.LightVersion ? HighlightText : UIPalette.Current.rulesAccent; // "Level 1" in the Basics tutorial line (light color version: the Rules Highlight pick)
     public static string Highlight(string s) => s.Replace("#F5C454", "#" + ColorUtility.ToHtmlStringRGB(HighlightText)); // (light color version: the Rules Highlight pick)
     public static Color Red => ObjectColors.Red; // the objects' colors (ObjectColors)

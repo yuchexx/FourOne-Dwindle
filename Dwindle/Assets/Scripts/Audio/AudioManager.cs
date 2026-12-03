@@ -21,13 +21,14 @@ public class AudioManager : MonoBehaviour
         public bool Empty => clips == null || clips.Length == 0;
     }
 
-    [Header("Music (loops, crossfades between the menus, a level and the ending)")]
+    [Header("Music (menus and levels loop; on a switch the new track starts at once and the old one fades out)")]
     public AudioClip menuMusic;
     public AudioClip levelMusic;
-    [Tooltip("The ending screen (every level has a star). Empty: the menu music plays there")]
+    [Tooltip("The ending screen (every level has a star): plays once; its Confetti button plays it again once it has finished. Empty: the menu music plays there")]
     public AudioClip endingMusic;
     [Range(0f, 1f)] public float musicVolume = 0.6f;
-    [Min(0f)] public float crossfadeSeconds = 1f;
+    [Tooltip("How long the old track takes to fade out (on a cosine curve) while the new one plays")]
+    [Min(0f)] public float fadeOutSeconds = 0.8f;
 
     [Header("UI")]
     [Tooltip("Any button, unless it has its own sound (Undo and Restart use this too)")]
@@ -79,6 +80,7 @@ public class AudioManager : MonoBehaviour
     public HintButton hintButton;
 
     AudioSource musicA, musicB; // crossfading: the one playing and the one fading out
+    float fadeTime = 999f, fadeFrom; // seconds since the last switch, and the old track's volume then
     readonly List<AudioSource> pool = new List<AudioSource>();
     int next;
     bool takeBackPending; // a take-back waits a frame: a tile moved on the board is a take-back and a placement at once
@@ -110,9 +112,12 @@ public class AudioManager : MonoBehaviour
     {
         FollowScreen();
         ButtonPressed();
-        musicA.volume = Mathf.MoveTowards(musicA.volume, musicVolume * Session.musicVolume, Time.unscaledDeltaTime / Mathf.Max(0.01f, crossfadeSeconds));
-        musicB.volume = Mathf.MoveTowards(musicB.volume, 0f, Time.unscaledDeltaTime / Mathf.Max(0.01f, crossfadeSeconds));
-        if (musicB.isPlaying && musicB.volume <= 0f) musicB.Stop();
+        // the new track plays at full; the old one falls on a cosine
+        fadeTime += Time.unscaledDeltaTime;
+        float outPart = Mathf.Clamp01(fadeTime / Mathf.Max(0.01f, fadeOutSeconds));
+        musicA.volume = musicVolume * Session.musicVolume;
+        musicB.volume = fadeFrom * Mathf.Cos(outPart * Mathf.PI / 2f);
+        if (musicB.isPlaying && outPart >= 1f) musicB.Stop();
     }
 
     void LateUpdate()
@@ -125,14 +130,25 @@ public class AudioManager : MonoBehaviour
 
     void FollowScreen()
     {
-        bool inLevel = menu != null && menu.gameScreen != null && menu.gameScreen.activeInHierarchy;
+        bool inLevel = menu != null && menu.gameScreen != null && menu.gameScreen.activeInHierarchy && !menu.HeadingHome; // heading home: the menu music starts as the wall builds
         var want = FinaleScreen.Showing && endingMusic != null ? endingMusic : inLevel ? levelMusic : menuMusic;
         if (musicA.clip == want) return;
-        // the old track fades out on B while the new one fades in on A
+        // the new track starts at once on A while the old one fades out on B
+        fadeFrom = musicA.isPlaying ? musicA.volume : 0f;
         (musicA, musicB) = (musicB, musicA);
         musicA.clip = want;
-        musicA.volume = 0f;
+        musicA.loop = want != endingMusic; // the ending music plays once (the Confetti button can replay it)
+        fadeTime = 0f;
+        musicA.volume = musicVolume * Session.musicVolume;
         if (want != null) musicA.Play();
+    }
+
+    // the ending's Confetti button: the ending music again, if it has finished (still playing: left as it is)
+    public static void ReplayEnding()
+    {
+        var a = Instance;
+        if (a == null || a.endingMusic == null || a.musicA.clip != a.endingMusic || a.musicA.isPlaying) return;
+        a.musicA.Play();
     }
 
     // ---- effects

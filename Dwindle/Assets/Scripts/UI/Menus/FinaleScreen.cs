@@ -20,6 +20,7 @@ public class FinaleScreen : MonoBehaviour
         MakeConfetti(confettiArea, confettiColors);
         started = Time.unscaledTime;
         AudioManager.Play(AudioManager.Sfx.LevelComplete);
+        AudioManager.ReplayEnding(); // the ending music again, if it has finished
     }
     Action onClose;
 

@@ -118,7 +118,7 @@ public class UIPalette : ScriptableObject
     // shared picks: one color used by several parts on purpose (change it here and they all follow)
     static readonly Color lightInk = Hex("#7177EA");        // the Rules headings, text and page number
     static readonly Color lightPeriwinkle = Hex("#7C83F7"); // the Rules step labels and selected tab (the base accent)
-    static readonly Color lightGold = Hex("#FFC600");       // Purple's contrast color: the Rules highlights and icon hover
+    static readonly Color lightGold = Hex("#FFC600");       // Purple's contrast color: the icon hover
     static readonly Color lightPink = Hex("#FF0451");       // Purple's titles color: titles, score, icons, the score history
     static readonly Color lightLabel = Color.white;         // labels on colored buttons and tabs
     // the Rules page
@@ -126,7 +126,8 @@ public class UIPalette : ScriptableObject
     [System.NonSerialized] public Color rulesHeadingsLight = lightInk;         // the headings (DWINDLE, TILE CONTROL...)
     [System.NonSerialized] public Color rulesTextLight = lightInk;             // the body text
     [System.NonSerialized] public Color rulesPageLight = lightInk;             // the page number
-    [System.NonSerialized] public Color rulesHighlightLight = lightGold;       // highlighted words, "Level 1", the Scoring card titles, the score lines
+    [System.NonSerialized] public Color rulesHighlightLight = Hex("#F55A7D"); // highlighted words, "Level 1", the Scoring card titles, the score lines (set for Light Purple)
+    public Color RulesHighlight => LightTurn(rulesHighlightLight);
     [System.NonSerialized] public Color rulesStepLabelsLight = lightPeriwinkle; // the demos' step labels (< Place >, < Take Back >) and tile state label
     [System.NonSerialized] public Color rulesMutedLight = Hex("#899CFF");      // quieter text: the used-tile state label, small grey notes
     [System.NonSerialized] public Color rulesTabSelectedLight = lightPeriwinkle; // the selected tab
@@ -401,7 +402,7 @@ public class UIPalette : ScriptableObject
         Role.SideButton => LightVersion ? LightTurn(lightHomeButtons) : button,
         Role.SideButtonText => LightVersion ? LabelTurn(lightHomeButtonText, LightTurn(lightHomeButtons)) : text,
         Role.HistoryBox => LightVersion ? panel : dim, // the score history's box (light color version: the dock color)
-        Role.ScoreLine => LightVersion ? LightTurn(rulesHighlightLight) : text, // the end and leave screens' score line (light color version: yellow)
+        Role.ScoreLine => LightVersion ? RulesHighlight : text, // the end and leave screens' score line (light color version: the Rules highlight)
         Role.ThemeTint => LightVersion ? hudText : LightMode ? ReadableAccent : themeTint, // the light theme color (Light mode: the readable theme color)
         _ => dim,
     };
