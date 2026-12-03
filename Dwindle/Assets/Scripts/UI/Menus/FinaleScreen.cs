@@ -163,6 +163,12 @@ public class FinaleScreen : MonoBehaviour
     public bool stayOnClose; // Home: stays up for the wall to build over it; the caller removes it
     bool closed;
 
+    // the ending is showing and not yet closed (AudioManager plays its music meanwhile)
+    static FinaleScreen open;
+    public static bool Showing => open != null && !open.closed;
+    void OnEnable() => open = this;
+    void OnDestroy() { if (open == this) open = null; }
+
     void Close()
     {
         if (closed) return;

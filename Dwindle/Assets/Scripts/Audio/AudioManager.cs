@@ -5,7 +5,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // the game's sounds. drag clips into the slots: a slot can hold several (one is picked at random each time), and an
-// empty slot is silent. the music follows the screen (menu or level); button presses play Click (or their own sound)
+// empty slot is silent. the music follows the screen (menu, level or ending); button presses play Click (or their own sound)
 // by themselves; the game plays the rest (AudioManager.Play). volumes come from Settings > Sound
 public class AudioManager : MonoBehaviour
 {
@@ -21,9 +21,11 @@ public class AudioManager : MonoBehaviour
         public bool Empty => clips == null || clips.Length == 0;
     }
 
-    [Header("Music (loops, crossfades between the menus and a level)")]
+    [Header("Music (loops, crossfades between the menus, a level and the ending)")]
     public AudioClip menuMusic;
     public AudioClip levelMusic;
+    [Tooltip("The ending screen (every level has a star). Empty: the menu music plays there")]
+    public AudioClip endingMusic;
     [Range(0f, 1f)] public float musicVolume = 0.6f;
     [Min(0f)] public float crossfadeSeconds = 1f;
 
@@ -124,7 +126,7 @@ public class AudioManager : MonoBehaviour
     void FollowScreen()
     {
         bool inLevel = menu != null && menu.gameScreen != null && menu.gameScreen.activeInHierarchy;
-        var want = inLevel ? levelMusic : menuMusic;
+        var want = FinaleScreen.Showing && endingMusic != null ? endingMusic : inLevel ? levelMusic : menuMusic;
         if (musicA.clip == want) return;
         // the old track fades out on B while the new one fades in on A
         (musicA, musicB) = (musicB, musicA);
